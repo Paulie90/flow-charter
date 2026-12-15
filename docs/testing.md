@@ -1,0 +1,90 @@
+# Testing
+
+Test setup for flow-charter (CHA-9). Tests run with Vitest 5.1.2 in three layers,
+configured as three Vitest `projects` in `vitest.config.ts`.
+
+## Layers
+
+| Layer | Directory | Environment | Use for |
+| --- | --- | --- | --- |
+| `unit` | `tests/unit/` | Node, no DOM | Pure logic: graph model, layout algorithms, routing math. Anything that does not touch `document`. |
+| `dom` | `tests/dom/` | jsdom 31.3.0 | Code that creates or mutates DOM/SVG elements: renderer output, attributes, event wiring. |
+| `browser` | `tests/browser/` | Playwright Chromium, headless | Anything that needs real layout or rendering: `getBBox()`, text measurement, hit testing, pointer events. |
+
+Rule of thumb: write the test in the cheapest layer that can prove the behaviour.
+Test files are named `*.test.ts` and live in the directory of their layer.
+
+### Why jsdom
+
+jsdom was chosen over happy-dom because spec compliance matters for SVG
+(namespaces, `createElementNS`, attribute handling). happy-dom is faster, but a
+renderer that is wrong in a corner of the SVG spec would pass there and fail in a
+browser.
+
+### What jsdom cannot do
+
+jsdom parses and builds the DOM but **computes no layout**: `getBoundingClientRect()`
+returns zeros and `getBBox()` is not implemented. In the `dom` layer, either inject
+a text measurement function (CHA-17) or move the test to the `browser` layer. Do not
+mock geometry in jsdom to make a layout test pass.
+
+### Browser layer
+
+- Provider: `@vitest/browser-playwright` with Playwright's own Chromium (not the
+  system Chrome), so every machine and CI runs the same browser build.
+- Headless only. Firefox and WebKit are not configured yet.
+- Install the browser once per machine (about 130 MB headless shell plus the
+  Chromium build used for headed runs):
+
+```bash
+pnpm exec playwright install chromium
+```
+
+  CI also needs the system libraries: `pnpm exec playwright install --with-deps chromium`
+  (CHA-14). Do not use `--with-deps` locally; it calls `sudo`.
+- Failing browser tests write screenshots to `.vitest/` (git-ignored).
+
+## Scripts
+
+| Script | Command | Purpose |
+| --- | --- | --- |
+| `pnpm test` | `vitest run` | All three layers once. |
+| `pnpm test:watch` | `vitest` | Watch mode. |
+| `pnpm test:coverage` | `vitest run --coverage` | As `test`, with a v8 coverage report in `coverage/` (git-ignored). |
+| `pnpm typecheck` | `tsc --noEmit` | Type-checks `src` and `tests`. |
+
+`prepublishOnly` runs `pnpm typecheck && pnpm test && pnpm build`, so a publish
+cannot ship a broken package. The package is `private: true` until CHA-21.
+
+## Conventions
+
+- Import `describe`, `expect`, `test` explicitly from `vitest`; `globals` is off.
+  This keeps `types` in `tsconfig.json` at its TypeScript 6 default (`[]`) and makes
+  every test file self-describing.
+- Tests are inside the `tsconfig.json` `include`, so `pnpm typecheck` checks them.
+- Dependency versions are pinned exactly (`vitest`, `vite`, `jsdom`,
+  `@vitest/browser-playwright`, `@vitest/coverage-v8`, `playwright`), like
+  TypeScript and tsdown. `vite` is a peer dependency of Vitest and is installed
+  explicitly. Upgrade `vitest`, `@vitest/*` and `playwright` together.
+
+## Coverage
+
+Provider v8, `include: ['src/**/*.ts']`, **no thresholds** while `src/` is empty.
+Add thresholds once the public API from CHA-4 exists.
+
+## Current tests
+
+Three smoke tests document the difference between the layers; there is no public
+API to test before CHA-4:
+
+- `unit`: `document` is `undefined`.
+- `dom`: an SVG element can be created in the SVG namespace, and its
+  `getBoundingClientRect().width` is `0`.
+- `browser`: an SVG `<text>` has `getBBox().width > 0`.
+
+## Not covered yet
+
+- Firefox, WebKit and Safari.
+- CI execution of the browser layer (CHA-14).
+- Text measurement injection for the `dom` layer (CHA-17).
+- Visual regression tests.
