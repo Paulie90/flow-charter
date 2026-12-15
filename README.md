@@ -26,6 +26,7 @@ downloads the browser for the browser test layer ([docs/testing.md](docs/testing
 | --------------------- | ------------------------------------------------------------ |
 | `pnpm build`          | Build `dist/` (ESM, CJS, types, CSS) with tsdown.            |
 | `pnpm build:watch`    | Build in watch mode.                                         |
+| `pnpm check:package`  | After `pnpm build`: publint, attw, file list, install test.  |
 | `pnpm clean`          | Remove `dist/`.                                              |
 | `pnpm dev`            | Start the playground dev server with HMR on `src/`.          |
 | `pnpm typecheck`      | Type-check `src/` and `tests/` (`tsc --noEmit`).             |
@@ -37,7 +38,7 @@ downloads the browser for the browser test layer ([docs/testing.md](docs/testing
 | `pnpm format:check`   | Check formatting with Biome.                                 |
 
 Decisions and details: `docs/adr/` (package manager, TypeScript, build, lint and
-format, package name and license) and [docs/testing.md](docs/testing.md).
+format, package name and license, package validation) and [docs/testing.md](docs/testing.md).
 
 ## Playground
 
