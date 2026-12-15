@@ -8,6 +8,7 @@ export default defineConfig({
     alias: [
       { find: /^flow-charter$/, replacement: src("index.ts") },
       { find: /^flow-charter\/style\.css$/, replacement: src("style.css") },
+      { find: /^model\//, replacement: `${src("model")}/` },
     ],
   },
 });

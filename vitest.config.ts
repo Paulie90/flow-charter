@@ -1,7 +1,16 @@
+import { fileURLToPath } from "node:url";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
+const src = (path: string) => fileURLToPath(new URL(`./src/${path}`, import.meta.url));
+
 export default defineConfig({
+  resolve: {
+    alias: [
+      { find: /^index$/, replacement: src("index.ts") },
+      { find: /^model\//, replacement: `${src("model")}/` },
+    ],
+  },
   test: {
     coverage: { provider: "v8", include: ["src/**/*.ts"] },
     projects: [

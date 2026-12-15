@@ -25,8 +25,14 @@ outside the repository checked the parts that depend on the browser.
    finite numbers, `width` and `height` greater than 0. Self-loop edges
    (`source === target`) are allowed. Ports and re-attaching edges between
    ports are out of 0.1. `version` is the number literal `1`; a breaking schema
-   change bumps it and adds a migration. Rationale: the smallest model that
-   covers flowcharts, easy to serialize and validate.
+   change bumps it and adds a migration. Runtime validation (`validateDiagram`)
+   checks only what the types cannot express: non-empty ids, unique across
+   nodes and edges, edge references to existing nodes, finite positions and
+   sizes; data that breaks the types is the caller's error and may fail with an
+   internal error. `createChart` (`options.diagram`) and `update(diagram)` call
+   `validateDiagram` and throw its `DiagramValidationError`; there is no
+   separate parse step, JSON is read with `JSON.parse`. Rationale: the smallest model that covers
+   flowcharts, easy to serialize and validate.
 
    **2b. Edges: cubic Bézier curves.** Every edge between two different nodes is
    one cubic Bézier curve from the source anchor point to the target anchor
@@ -56,7 +62,7 @@ outside the repository checked the parts that depend on the browser.
 7. **Build: ESM and CJS, no IIFE** (ADR 0003). Bundlers and Node cover the
    users; a CDN build can be added later without breaking anything.
 8. **Core runs in Node, rendering only in the browser.** The model
-   (`parseDiagram`, `validateDiagram`, public) and the edge geometry (CHA-15,
+   (`validateDiagram`, public) and the edge geometry (CHA-15,
    internal pure functions, not exported) do not touch the DOM, so they run and
    are unit-tested in Node. `createChart()` and node types need the DOM.
 9. **Node type contract:** `render(node, ctx) → SVGElement` and an optional
@@ -109,7 +115,6 @@ export interface Edge {
   type?: string; // key in ChartOptions.edgeTypes
   style?: EdgeStyle; // overrides the edge type
 }
-export declare function parseDiagram(json: unknown): Diagram; // validates, throws an error naming the ids
 export declare function validateDiagram(diagram: Diagram): void;
 
 // Node types and the chart instance (CHA-24, CHA-12, CHA-16, CHA-17, CHA-19): browser only
