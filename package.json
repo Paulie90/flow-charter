@@ -47,17 +47,26 @@
     "build": "tsdown",
     "build:watch": "tsdown --watch",
     "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "lint": "biome check --formatter-enabled=false .",
+    "prepare": "simple-git-hooks",
     "prepublishOnly": "pnpm typecheck && pnpm test && pnpm build",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm exec biome check --staged --no-errors-on-unmatched"
+  },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-v8": "5.1.2",
     "jsdom": "31.3.0",
     "playwright": "1.66.0",
+    "simple-git-hooks": "2.14.0",
     "tsdown": "0.23.10",
     "typescript": "6.0.3",
     "vite": "8.4.3",

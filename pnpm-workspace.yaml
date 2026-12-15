@@ -1,0 +1,3 @@
+# simple-git-hooks: the hook is installed by the `prepare` script, its postinstall is not needed.
+allowBuilds:
+  simple-git-hooks: false
