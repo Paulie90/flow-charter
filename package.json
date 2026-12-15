@@ -1,0 +1,29 @@
+{
+  "name": "flow-charter",
+  "version": "0.0.0",
+  "description": "TypeScript library for drawing flowcharts.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "author": "Pawel Baran",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TODO/flow-charter.git"
+  },
+  "keywords": [
+    "flowchart",
+    "flow-chart",
+    "diagram",
+    "typescript"
+  ],
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=26"
+  }
+}
