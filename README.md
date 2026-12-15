@@ -37,7 +37,7 @@ downloads the browser for the browser test layer ([docs/testing.md](docs/testing
 | `pnpm format:check`   | Check formatting with Biome.                                 |
 
 Decisions and details: `docs/adr/` (package manager, TypeScript, build, lint and
-format) and [docs/testing.md](docs/testing.md).
+format, package name and license) and [docs/testing.md](docs/testing.md).
 
 ## Playground
 
