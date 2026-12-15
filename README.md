@@ -27,6 +27,7 @@ downloads the browser for the browser test layer ([docs/testing.md](docs/testing
 | `pnpm build`          | Build `dist/` (ESM, CJS, types, CSS) with tsdown.            |
 | `pnpm build:watch`    | Build in watch mode.                                         |
 | `pnpm clean`          | Remove `dist/`.                                              |
+| `pnpm dev`            | Start the playground dev server with HMR on `src/`.          |
 | `pnpm typecheck`      | Type-check `src/` and `tests/` (`tsc --noEmit`).             |
 | `pnpm test`           | Run all test layers (unit, dom, browser) once.               |
 | `pnpm test:watch`     | Run tests in watch mode.                                     |
@@ -37,6 +38,15 @@ downloads the browser for the browser test layer ([docs/testing.md](docs/testing
 
 Decisions and details: `docs/adr/` (package manager, TypeScript, build, lint and
 format) and [docs/testing.md](docs/testing.md).
+
+## Playground
+
+`pnpm dev` starts a Vite dev server for `playground/` (http://localhost:5173).
+The playground imports `flow-charter` the way a consumer does; an alias in
+`playground/vite.config.ts` resolves it to `src/`, so no build is needed. Editing
+any file in `src/` re-runs `playground/main.ts` without a page reload (HMR), and
+source maps let you debug the TypeScript sources in the browser. The playground is
+not type-checked by `pnpm typecheck` and is not published.
 
 ## Directory structure
 

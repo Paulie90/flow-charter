@@ -47,6 +47,7 @@
     "build": "tsdown",
     "build:watch": "tsdown --watch",
     "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
+    "dev": "vite playground",
     "format": "biome format --write .",
     "format:check": "biome format .",
     "lint": "biome check --formatter-enabled=false .",

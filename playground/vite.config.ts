@@ -1,0 +1,13 @@
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vite';
+
+const src = (path: string) => fileURLToPath(new URL(`../src/${path}`, import.meta.url));
+
+export default defineConfig({
+  resolve: {
+    alias: [
+      { find: /^flow-charter$/, replacement: src('index.ts') },
+      { find: /^flow-charter\/style\.css$/, replacement: src('style.css') },
+    ],
+  },
+});
