@@ -5,10 +5,10 @@
   "formatter": {
     "enabled": true,
     "useEditorconfig": true,
-    "lineWidth": 100,
+    "lineWidth": 120,
     "includes": ["**", "!**/*.md"]
   },
-  "javascript": { "formatter": { "quoteStyle": "single" } },
+  "javascript": { "formatter": { "quoteStyle": "double" } },
   "linter": {
     "enabled": true,
     "rules": {

@@ -1,30 +1,28 @@
 // Validates the built package: packed file list and install test in clean projects.
 // Run after `pnpm build` (see docs/adr/0006-package-validation.md).
-import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
-const root = path.resolve(import.meta.dirname, '..');
-const tsc = path.join(root, 'node_modules', 'typescript', 'bin', 'tsc');
-const shell = process.platform === 'win32'; // npm and pnpm are .cmd files on Windows
-const pkgName = 'flow-charter';
+const root = path.resolve(import.meta.dirname, "..");
+const tsc = path.join(root, "node_modules", "typescript", "bin", "tsc");
+const shell = process.platform === "win32"; // npm and pnpm are .cmd files on Windows
+const pkgName = "flow-charter";
 
 const ok = (message) => console.log(`ok ${message}`);
 
 function run(command, args, cwd) {
   try {
-    return execFileSync(command, args, { cwd, encoding: 'utf8', shell, stdio: 'pipe' });
+    return execFileSync(command, args, { cwd, encoding: "utf8", shell, stdio: "pipe" });
   } catch (error) {
-    throw new Error(
-      `\`${command} ${args.join(' ')}\` failed:\n${error.stdout ?? ''}${error.stderr ?? ''}`,
-    );
+    throw new Error(`\`${command} ${args.join(" ")}\` failed:\n${error.stdout ?? ""}${error.stderr ?? ""}`);
   }
 }
 
 // Every file target in the `exports` map (strings at any depth), without `./package.json`.
 function exportTargets(value) {
-  if (typeof value === 'string') return [value];
+  if (typeof value === "string") return [value];
   return Object.values(value).flatMap(exportTargets);
 }
 
@@ -36,84 +34,72 @@ function writeProject(dir, files) {
 }
 
 async function main() {
-  if (!fs.existsSync(path.join(root, 'dist'))) {
-    throw new Error('dist/ does not exist: run `pnpm build` first.');
+  if (!fs.existsSync(path.join(root, "dist"))) {
+    throw new Error("dist/ does not exist: run `pnpm build` first.");
   }
-  ok('dist/ exists');
+  ok("dist/ exists");
 
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flow-charter-check-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "flow-charter-check-"));
   try {
     // `pnpm pack` runs the `prepare` lifecycle, which prints a line before the JSON.
-    const out = run('pnpm', ['pack', '--json', '--pack-destination', tmp], root);
-    const packed = JSON.parse(out.slice(out.indexOf('{')));
+    const out = run("pnpm", ["pack", "--json", "--pack-destination", tmp], root);
+    const packed = JSON.parse(out.slice(out.indexOf("{")));
     const files = packed.files.map((file) => file.path);
 
     const unexpected = files.filter(
-      (file) =>
-        !['package.json', 'README.md', 'LICENSE'].includes(file) && !file.startsWith('dist/'),
+      (file) => !["package.json", "README.md", "LICENSE"].includes(file) && !file.startsWith("dist/"),
     );
     if (unexpected.length > 0) throw new Error(`Unexpected files in the package: ${unexpected}`);
     ok(`packed ${files.length} files, only dist/, package.json, README.md and LICENSE`);
 
     const missing = exportTargets(packed.manifest.exports)
-      .filter((target) => target !== './package.json')
-      .filter((target) => !files.includes(target.replace(/^\.\//, '')));
-    if (missing.length > 0)
-      throw new Error(`exports point to files missing in the package: ${missing}`);
-    ok('every `exports` target is in the package');
+      .filter((target) => target !== "./package.json")
+      .filter((target) => !files.includes(target.replace(/^\.\//, "")));
+    if (missing.length > 0) throw new Error(`exports point to files missing in the package: ${missing}`);
+    ok("every `exports` target is in the package");
 
     const install = (dir, type) => {
-      writeProject(dir, { 'package.json': JSON.stringify({ name: 'consumer', type }) });
-      run('npm', ['install', packed.filename, '--no-audit', '--no-fund', '--no-package-lock'], dir);
+      writeProject(dir, { "package.json": JSON.stringify({ name: "consumer", type }) });
+      run("npm", ["install", packed.filename, "--no-audit", "--no-fund", "--no-package-lock"], dir);
     };
 
-    const esmDir = path.join(tmp, 'esm');
-    install(esmDir, 'module');
+    const esmDir = path.join(tmp, "esm");
+    install(esmDir, "module");
     run(
       process.execPath,
       [
-        '--input-type=module',
-        '-e',
+        "--input-type=module",
+        "-e",
         `await import('${pkgName}');
          if (!import.meta.resolve('${pkgName}/style.css').endsWith('dist/style.css')) process.exit(1);`,
       ],
       esmDir,
     );
-    ok('ESM: import and style.css resolve in plain Node');
+    ok("ESM: import and style.css resolve in plain Node");
 
-    const cjsDir = path.join(tmp, 'cjs');
-    install(cjsDir, 'commonjs');
+    const cjsDir = path.join(tmp, "cjs");
+    install(cjsDir, "commonjs");
     run(
       process.execPath,
       [
-        '-e',
+        "-e",
         `require('${pkgName}');
          if (!require.resolve('${pkgName}/style.css').endsWith('style.css')) process.exit(1);`,
       ],
       cjsDir,
     );
-    ok('CJS: require and style.css resolve in plain Node');
+    ok("CJS: require and style.css resolve in plain Node");
 
-    const tsDir = path.join(tmp, 'ts');
-    install(tsDir, 'module');
+    const tsDir = path.join(tmp, "ts");
+    install(tsDir, "module");
     const source = `import * as flowCharter from '${pkgName}';\nexport type Api = typeof flowCharter;\n`;
-    writeProject(tsDir, { 'esm.mts': source, 'cjs.cts': source });
+    writeProject(tsDir, { "esm.mts": source, "cjs.cts": source });
     run(
       process.execPath,
-      [
-        tsc,
-        '--module',
-        'nodenext',
-        '--moduleResolution',
-        'nodenext',
-        '--strict',
-        '--noEmit',
-        'esm.mts',
-        'cjs.cts',
-      ],
+      [tsc, "--module", "nodenext", "--moduleResolution", "nodenext", "--strict", "--noEmit", "esm.mts", "cjs.cts"],
       tsDir,
     );
-    ok('TypeScript: types resolve under nodenext for ESM and CJS');
+    ok("TypeScript: types resolve under nodenext for ESM and CJS");
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

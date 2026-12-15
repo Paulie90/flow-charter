@@ -24,12 +24,11 @@ commit (CHA-10). The TypeScript setup comes from ADR 0002 (`strict`,
 | Option | Value | Reason |
 | --- | --- | --- |
 | `useEditorconfig` | `true` | 2 spaces and LF come from `.editorconfig`, one source of truth. |
-| `quoteStyle` | `single` | Keeps the style of the existing code. |
-| `lineWidth` | `100` | Keeps the style of the existing code. |
+| `quoteStyle` | `double` | Project style chosen on 2026-12-15 (CHA-6); the repository was reformatted once. |
+| `lineWidth` | `120` | Project style chosen on 2026-12-15 (CHA-6); fewer wrapped calls and object literals. |
 | `includes` | `**`, `!**/*.md` | Markdown is not formatted by Biome; docs keep their hand formatting (Biome 2.6 would pad ADR tables very wide). |
 
-The `biome init` defaults (tabs, double quotes) are not used: they would reformat
-every existing file.
+The `biome init` default of tabs is not used; indentation comes from `.editorconfig`.
 
 ### Linter
 

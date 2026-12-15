@@ -1,11 +1,11 @@
-import { defineConfig } from 'tsdown';
+import { defineConfig } from "tsdown";
 
 export default defineConfig({
-  entry: ['src/index.ts'],
-  format: ['esm', 'cjs'],
-  platform: 'neutral',
-  target: 'es2022',
+  entry: ["src/index.ts"],
+  format: ["esm", "cjs"],
+  platform: "neutral",
+  target: "es2022",
   dts: true,
   sourcemap: true,
-  copy: [{ from: 'src/style.css', to: 'dist' }],
+  copy: [{ from: "src/style.css", to: "dist" }],
 });
