@@ -14,7 +14,29 @@ TypeScript library for drawing flowcharts.
 ```bash
 corepack enable
 pnpm install
+pnpm exec playwright install chromium
 ```
+
+`pnpm install` also installs the pre-commit hook (`prepare`). The last command
+downloads the browser for the browser test layer ([docs/testing.md](docs/testing.md)).
+
+## Scripts
+
+| Script                | Purpose                                                      |
+| --------------------- | ------------------------------------------------------------ |
+| `pnpm build`          | Build `dist/` (ESM, CJS, types, CSS) with tsdown.            |
+| `pnpm build:watch`    | Build in watch mode.                                         |
+| `pnpm clean`          | Remove `dist/`.                                              |
+| `pnpm typecheck`      | Type-check `src/` and `tests/` (`tsc --noEmit`).             |
+| `pnpm test`           | Run all test layers (unit, dom, browser) once.               |
+| `pnpm test:watch`     | Run tests in watch mode.                                     |
+| `pnpm test:coverage`  | Run tests with a coverage report in `coverage/`.             |
+| `pnpm lint`           | Lint and check import order with Biome.                      |
+| `pnpm format`         | Format files with Biome.                                     |
+| `pnpm format:check`   | Check formatting with Biome.                                 |
+
+Decisions and details: `docs/adr/` (package manager, TypeScript, build, lint and
+format) and [docs/testing.md](docs/testing.md).
 
 ## Directory structure
 
@@ -22,7 +44,7 @@ pnpm install
 | ------------- | ------------------------------------------------------------- |
 | `src/`        | Library code (entry point: `src/index.ts`).                   |
 | `playground/` | Development demo. **Not included in the package.**            |
-| `tests/`      | Tests.                                                        |
+| `tests/`      | Tests in three layers: `unit/`, `dom/`, `browser/`.           |
 | `docs/`       | Documentation; architecture decisions live in `docs/adr/`.    |
 
 Only the `dist/` directory (the `files` field in `package.json`) is published,

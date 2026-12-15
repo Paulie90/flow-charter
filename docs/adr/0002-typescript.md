@@ -26,7 +26,7 @@ can share. At the time of the decision `typescript@latest` is 7.0.2.
 | `moduleResolution` | `Bundler` | Extensionless relative imports, as resolved by bundlers and Vite/Vitest. |
 | `noUncheckedIndexedAccess` | `true` | Indexed access (`arr[i]`, records) includes `undefined`; catches off-by-one and missing-key bugs. |
 | `exactOptionalPropertyTypes` | `true` | `p?: T` does not accept an explicit `undefined`; keeps "absent" and "undefined" distinct in the public API. |
-| `verbatimModuleSyntax` | `true` | Forces `import type` for types; required by the lint rule planned in CHA-10 and keeps emit predictable. |
+| `verbatimModuleSyntax` | `true` | Forces `import type` for types; matches the Biome rule `style/useImportType` (ADR 0004) and keeps emit predictable. |
 | `declaration` | `true` | Declaration-related errors (e.g. TS4094) are reported already by `typecheck`, not only by the build. |
 | `skipLibCheck` | `true` | Do not type-check third-party `.d.ts` files; faster, avoids errors outside our control. |
 | `noEmit` | `true` | `typecheck` never writes files. No `outDir` is set, so a bare `tsc` without it would write `.js`/`.d.ts` into `src/`. The build (CHA-8) may override it. |
@@ -53,35 +53,41 @@ can share. At the time of the decision `typescript@latest` is 7.0.2.
 - Rejected alternative: a hybrid (TS 6.0.3 as `typescript`, TS 7 under an alias
   used only for `typecheck`). It means two compilers, a conflicting `tsc` bin
   and a possible drift between lint and typecheck, with no gain on a skeleton.
-- Revisit when typescript-eslint and TypeDoc declare TS 7 support and work
-  against it.
+- Update (CHA-10): linting uses Biome, not typescript-eslint (ADR 0004), so the
+  typescript-eslint constraint no longer applies. TS 7 is still held back by
+  TypeDoc.
+- Revisit when TypeDoc declares TS 7 support and works against it.
 
 ### Tool compatibility
 
 Checked on 2026-12-15 with `npm view <pkg> version peerDependencies`. **Only npm
-metadata was checked, not real runs**; real runs happen in CHA-8 (build),
-CHA-9 (tests) and CHA-10 (lint).
+metadata was checked, not real runs**. Later runs: tsdown in CHA-8 (ADR 0003)
+and Vitest in CHA-9 (`docs/testing.md`) work with TS 6.0.3; typescript-eslint
+and vite-plugin-dts are not used (CHA-10 chose Biome, declarations come from
+tsdown).
 
 | Tool | Version | TypeScript range | TS 6.0.3 | TS 7 |
 | --- | --- | --- | --- | --- |
-| typescript-eslint | 8.76.0 | `>=4.8.4 <6.1.0` (peer) | OK | no |
+| typescript-eslint (not used, ADR 0004) | 8.76.0 | `>=4.8.4 <6.1.0` (peer) | OK | no |
 | TypeDoc | 0.28.20 | `5.0.x … 6.0.x` (peer) | OK | no |
 | tsdown | 0.23.10 | `^5 \|\| ^6 \|\| ^7` (peer) | OK | OK |
 | rolldown-plugin-dts (d.ts in tsdown) | 0.31.0 | `^5 \|\| ^6 \|\| ~7.0 \|\| ~7.1` (peer) | OK | OK |
-| vite-plugin-dts | 5.1.2 | via `@microsoft/api-extractor` 7.61.0, which depends on `typescript` 6.0.3 | OK | own copy |
+| vite-plugin-dts (not used) | 5.1.2 | via `@microsoft/api-extractor` 7.61.0, which depends on `typescript` 6.0.3 | OK | own copy |
 | Vitest | 5.1.2 | no TypeScript peer (transpiles without type checks) | OK | OK |
 
 ### TypeScript 6 notes
 
 - `types` defaults to `[]`: ambient types (Vitest, Node) are no longer picked up
-  from `node_modules/@types` automatically. CHA-9 must add them explicitly.
+  from `node_modules/@types` automatically. CHA-9 did not need them: tests
+  import from `vitest` explicitly (no `globals`). Add `types` only for Vitest
+  globals or Node ambient types.
 - `DOM.Iterable` is merged into `DOM` in TS 6; listing it is a no-op, kept as
   the issue asks.
 
 ## Consequences
 
 - `typescript` is upgraded manually. Moving to 7 requires a new ADR (or an
-  update of this one) once the tools above support it.
+  update of this one) once TypeDoc supports it.
 - The strict flags (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`)
   make the code slightly more verbose (explicit `undefined` handling) in return
   for stricter public types.

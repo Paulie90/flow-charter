@@ -33,8 +33,8 @@ mock geometry in jsdom to make a layout test pass.
 - Provider: `@vitest/browser-playwright` with Playwright's own Chromium (not the
   system Chrome), so every machine and CI runs the same browser build.
 - Headless only. Firefox and WebKit are not configured yet.
-- Install the browser once per machine (about 130 MB headless shell plus the
-  Chromium build used for headed runs):
+- Install the browser once per machine (headless shell, Chromium and ffmpeg;
+  about 720 MB in `~/.cache/ms-playwright`):
 
 ```bash
 pnpm exec playwright install chromium
