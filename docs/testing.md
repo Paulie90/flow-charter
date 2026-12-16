@@ -40,8 +40,8 @@ mock geometry in jsdom to make a layout test pass.
 npx playwright install chromium
 ```
 
-  CI also needs the system libraries: `npx playwright install --with-deps chromium`
-  (CHA-14). Do not use `--with-deps` locally; it calls `sudo`.
+  CI also needs the system libraries, so it runs `npx playwright install --with-deps chromium`
+  (see `.github/workflows/ci.yml`). Do not use `--with-deps` locally; it calls `sudo`.
 - Failing browser tests write screenshots to `.vitest/` (git-ignored).
 
 ## Scripts
@@ -85,6 +85,5 @@ API to test before CHA-4:
 ## Not covered yet
 
 - Firefox, WebKit and Safari.
-- CI execution of the browser layer (CHA-14).
 - Text measurement injection for the `dom` layer (CHA-17).
 - Visual regression tests.
