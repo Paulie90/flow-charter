@@ -1,5 +1,5 @@
 // Validates the built package: packed file list and install test in clean projects.
-// Run after `pnpm build` (see docs/adr/0006-package-validation.md).
+// Run after `npm run build` (see docs/adr/0006-package-validation.md).
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -7,7 +7,7 @@ import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
 const tsc = path.join(root, "node_modules", "typescript", "bin", "tsc");
-const shell = process.platform === "win32"; // npm and pnpm are .cmd files on Windows
+const shell = process.platform === "win32"; // npm is a .cmd file on Windows
 const pkgName = "flow-charter";
 
 const ok = (message) => console.log(`ok ${message}`);
@@ -35,16 +35,18 @@ function writeProject(dir, files) {
 
 async function main() {
   if (!fs.existsSync(path.join(root, "dist"))) {
-    throw new Error("dist/ does not exist: run `pnpm build` first.");
+    throw new Error("dist/ does not exist: run `npm run build` first.");
   }
   ok("dist/ exists");
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "flow-charter-check-"));
   try {
-    // `pnpm pack` runs the `prepare` lifecycle, which prints a line before the JSON.
-    const out = run("pnpm", ["pack", "--json", "--pack-destination", tmp], root);
-    const packed = JSON.parse(out.slice(out.indexOf("{")));
+    // `--ignore-scripts` skips `prepare` (git hook setup), not needed for the tarball.
+    const out = run("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", tmp], root);
+    const packed = JSON.parse(out)[pkgName];
+    const tarball = path.join(tmp, packed.filename);
     const files = packed.files.map((file) => file.path);
+    const { exports } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 
     const unexpected = files.filter(
       (file) => !["package.json", "README.md", "LICENSE"].includes(file) && !file.startsWith("dist/"),
@@ -52,7 +54,7 @@ async function main() {
     if (unexpected.length > 0) throw new Error(`Unexpected files in the package: ${unexpected}`);
     ok(`packed ${files.length} files, only dist/, package.json, README.md and LICENSE`);
 
-    const missing = exportTargets(packed.manifest.exports)
+    const missing = exportTargets(exports)
       .filter((target) => target !== "./package.json")
       .filter((target) => !files.includes(target.replace(/^\.\//, "")));
     if (missing.length > 0) throw new Error(`exports point to files missing in the package: ${missing}`);
@@ -60,7 +62,7 @@ async function main() {
 
     const install = (dir, type) => {
       writeProject(dir, { "package.json": JSON.stringify({ name: "consumer", type }) });
-      run("npm", ["install", packed.filename, "--no-audit", "--no-fund", "--no-package-lock"], dir);
+      run("npm", ["install", tarball, "--no-audit", "--no-fund", "--no-package-lock"], dir);
     };
 
     const esmDir = path.join(tmp, "esm");

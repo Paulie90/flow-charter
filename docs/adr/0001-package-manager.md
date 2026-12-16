@@ -1,6 +1,6 @@
 # 0001. Package manager and Node version
 
-- Status: accepted
+- Status: superseded by [0008](0008-npm.md) (package manager only; the Node decision stays)
 - Date: 2026-12-15
 
 ## Context

@@ -37,10 +37,10 @@ mock geometry in jsdom to make a layout test pass.
   about 720 MB in `~/.cache/ms-playwright`):
 
 ```bash
-pnpm exec playwright install chromium
+npx playwright install chromium
 ```
 
-  CI also needs the system libraries: `pnpm exec playwright install --with-deps chromium`
+  CI also needs the system libraries: `npx playwright install --with-deps chromium`
   (CHA-14). Do not use `--with-deps` locally; it calls `sudo`.
 - Failing browser tests write screenshots to `.vitest/` (git-ignored).
 
@@ -48,20 +48,20 @@ pnpm exec playwright install chromium
 
 | Script | Command | Purpose |
 | --- | --- | --- |
-| `pnpm test` | `vitest run` | All three layers once. |
-| `pnpm test:watch` | `vitest` | Watch mode. |
-| `pnpm test:coverage` | `vitest run --coverage` | As `test`, with a v8 coverage report in `coverage/` (git-ignored). |
-| `pnpm typecheck` | `tsc --noEmit` | Type-checks `src` and `tests`. |
+| `npm test` | `vitest run` | All three layers once. |
+| `npm run test:watch` | `vitest` | Watch mode. |
+| `npm run test:coverage` | `vitest run --coverage` | As `test`, with a v8 coverage report in `coverage/` (git-ignored). |
+| `npm run typecheck` | `tsc --noEmit` | Type-checks `src` and `tests`. |
 
-`prepublishOnly` runs `pnpm typecheck && pnpm test && pnpm build`, so a publish
-cannot ship a broken package. The package is `private: true` until CHA-21.
+`prepublishOnly` runs `npm run typecheck && npm test && npm run build && npm run check:package`,
+so a publish cannot ship a broken package. The package is `private: true` until CHA-21.
 
 ## Conventions
 
 - Import `describe`, `expect`, `test` explicitly from `vitest`; `globals` is off.
   This keeps `types` in `tsconfig.json` at its TypeScript 6 default (`[]`) and makes
   every test file self-describing.
-- Tests are inside the `tsconfig.json` `include`, so `pnpm typecheck` checks them.
+- Tests are inside the `tsconfig.json` `include`, so `npm run typecheck` checks them.
 - Dependency versions are pinned exactly (`vitest`, `vite`, `jsdom`,
   `@vitest/browser-playwright`, `@vitest/coverage-v8`, `playwright`), like
   TypeScript and tsdown. `vite` is a peer dependency of Vitest and is installed
