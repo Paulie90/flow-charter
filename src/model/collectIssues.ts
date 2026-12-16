@@ -5,12 +5,12 @@ import type { Diagram, DiagramValidationIssue } from "./types";
  * Checks the rules the types cannot express: non-empty unique ids, edge references, finite positions and sizes.
  * @throws {DiagramValidationError} listing every problem found.
  */
-export function validateDiagram(diagram: Diagram) {
+export function validateDiagram(diagram: Diagram): void {
   const issues = collectIssues(diagram);
   if (issues.length > 0) throw new DiagramValidationError(issues);
 }
 
-function collectIssues({ nodes, edges }: Diagram) {
+function collectIssues({ nodes, edges }: Diagram): DiagramValidationIssue[] {
   const issues: DiagramValidationIssue[] = [];
   // id -> path of its first use, shared by nodes and edges
   const usedIds = new Map<string, string>();
@@ -56,7 +56,7 @@ function collectIssues({ nodes, edges }: Diagram) {
   return issues;
 }
 
-function report(issues: DiagramValidationIssue[], path: string, message: string, id?: string) {
+function report(issues: DiagramValidationIssue[], path: string, message: string, id?: string): void {
   const owner = path.split(".")[0]; // `nodes[2]` of `nodes[2].width`
 
   issues.push({
@@ -66,7 +66,7 @@ function report(issues: DiagramValidationIssue[], path: string, message: string,
   });
 }
 
-function checkId(issues: DiagramValidationIssue[], usedIds: Map<string, string>, path: string, id: string) {
+function checkId(issues: DiagramValidationIssue[], usedIds: Map<string, string>, path: string, id: string): void {
   if (id === "") {
     report(issues, `${path}.id`, "id must be a non-empty string");
     return;

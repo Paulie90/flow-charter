@@ -9,6 +9,7 @@
     "exactOptionalPropertyTypes": true,
     "verbatimModuleSyntax": true,
     "declaration": true,
+    "isolatedDeclarations": true,
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {

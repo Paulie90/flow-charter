@@ -1,0 +1,89 @@
+# AGENTS.md
+
+Instructions for coding agents working on flow-charter, a TypeScript library for drawing flowcharts in SVG.
+Architecture and public API decisions: [ADR 0007](docs/adr/0007-architecture-and-public-api.md). Other decisions:
+[docs/adr/](docs/adr/). Read the ADR before changing the model, renderer or public API.
+
+## Commands
+
+Run the checks in CI order before handing work over:
+
+```bash
+npm run typecheck      # tsc --noEmit
+npm run lint           # biome check without the formatter
+npm run format:check   # npm run format fixes it
+npm test               # vitest: unit, dom and browser projects
+npm run build          # tsdown: ESM + CJS + .d.ts
+npm run check:package  # publint, attw, scripts/check-package.mjs
+```
+
+Run one test file with `npx vitest run <file>`. The `browser` layer needs `npx playwright install chromium`.
+
+## Architecture constraints
+
+- No layout in the library: the client supplies `x`, `y`, `width`, `height` of every node. Do not add auto-layout or
+  layout dependencies.
+- The model and edge geometry do not touch the DOM and run in Node. Only rendering needs the browser.
+- The public API is exactly what `src/index.ts` exports. Everything else is internal; do not export it to make a test
+  easier.
+- `src/` never imports from `playground/` or `tests/`.
+- No runtime dependencies. Adding one needs an ADR.
+
+## TypeScript rules for this library
+
+- `tsconfig.json` is strict with `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax` and
+  `isolatedDeclarations`. Never weaken these flags to make code compile.
+- Explicit return types on every function, method and function-valued `const` (exported or not). Exported objects
+  and factories return a named interface (`createRenderer(): Renderer`), never an inferred object literal type.
+  Inline callbacks (`map`, `forEach`, event listeners) may stay inferred.
+- Never use `any` (`: any`, `as any`, `<any>`). Use a precise type, a generic or `unknown` with narrowing.
+  No non-null assertions (`!`) and no `as` casts to silence errors; narrow instead.
+- Type-only imports with `import type`. Named exports only, no default exports.
+- No `enum` and no `namespace`. Use a union of string literals, or an `as const` object when values are needed at
+  runtime.
+- `interface` for object shapes, `type` for unions and function types. Data models are interfaces, never classes.
+- Do not re-check at runtime what the types guarantee. Runtime validation only for rules the types cannot express
+  (unique ids, references, finite numbers) and for data entering as `unknown`.
+- Errors: `throw new Error("<English message>")` or a dedicated `Error` subclass for errors callers handle
+  (`DiagramValidationError`). No empty `catch`, no `catch` that only rethrows.
+- Modules have no side effects on import (`sideEffects` in `package.json` lists only CSS). No globals and no
+  module-level mutable state: every instance keeps its own state.
+- Code must run in Node and browsers without polyfills (target ES2022). No Node built-ins in `src/`.
+- Every export from `src/index.ts` has a JSDoc summary; add `@param` / `@returns` / `@throws` only when the name and
+  type do not say it. Changing an exported type is a public API change: update `src/index.ts`, the ADR if it changes a
+  decision, and run `npm run build && npm run check:package`.
+
+## Code style
+
+Biome (`biome.json`) owns formatting and lint: run `npm run format` on changed files, never hand-wrap. Beyond that:
+
+- Imports: path aliases (`model/types`, `renderer/createRenderer`) across top-level modules, relative only inside the
+  same folder. Order: external, blank line, project.
+- Module-level functions are `function` declarations; private helpers below the exported function that uses them.
+  Nest an arrow `const` only when it needs a closure (factory members, callbacks).
+- One exported function per file, named after it. Generic helpers go to `src/utils/`. Types in `types.ts` next to
+  the feature.
+- Prefer factory functions returning an interface over classes; a class only for a stateful object or an `Error`.
+- Guard clauses with early `return` / `throw`; a single-statement guard on one line without braces.
+- A `switch` over a union handles every member and ends with
+  `default: { const _exhaustive: never = value; throw new Error(...); }`.
+- Naming: functions verb-first camelCase, constants UPPER_SNAKE, types PascalCase without `I` / `T` prefixes,
+  events `namespace:action`, CSS classes BEM with the `fc-` prefix (`fc-node`, `fc-node--${type}`).
+- Comments in English, only the why. No commented-out code.
+
+## Tests
+
+Layers are described in [docs/testing.md](docs/testing.md). Put a test in the cheapest layer that proves the behaviour:
+
+- `tests/unit/` (Node): model, geometry, pure logic.
+- `tests/dom/` (jsdom): DOM/SVG structure and events. jsdom has no layout; never mock geometry there.
+- `tests/browser/` (Playwright Chromium): text measurement, `getBBox()`, pointer events.
+
+Files are `*.test.ts` in the layer directory, not next to the source. Use `describe("<unit>")` with
+`it("should ...")`. Test through the public API where possible. New logic comes with tests for every branch.
+
+## Git and docs
+
+- Do not commit or push unless asked.
+- Commit messages: `CHA-<n> <Imperative summary>` (Linear issue key first).
+- Record new architecture or tooling decisions as a new ADR in `docs/adr/`. Task plans live in `.plans/`.
