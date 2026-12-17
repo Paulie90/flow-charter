@@ -72,12 +72,13 @@ async function main() {
       [
         "--input-type=module",
         "-e",
-        `await import('${pkgName}');
+        `const { createChart } = await import('${pkgName}');
+         if (typeof createChart !== 'function') process.exit(1);
          if (!import.meta.resolve('${pkgName}/style.css').endsWith('dist/style.css')) process.exit(1);`,
       ],
       esmDir,
     );
-    ok("ESM: import and style.css resolve in plain Node");
+    ok("ESM: createChart imports and style.css resolves in plain Node");
 
     const cjsDir = path.join(tmp, "cjs");
     install(cjsDir, "commonjs");
@@ -85,23 +86,39 @@ async function main() {
       process.execPath,
       [
         "-e",
-        `require('${pkgName}');
+        `const { createChart } = require('${pkgName}');
+         if (typeof createChart !== 'function') process.exit(1);
          if (!require.resolve('${pkgName}/style.css').endsWith('style.css')) process.exit(1);`,
       ],
       cjsDir,
     );
-    ok("CJS: require and style.css resolve in plain Node");
+    ok("CJS: createChart requires and style.css resolves in plain Node");
 
     const tsDir = path.join(tmp, "ts");
     install(tsDir, "module");
-    const source = `import * as flowCharter from '${pkgName}';\nexport type Api = typeof flowCharter;\n`;
+    // a typed node type and listener prove the public types work for consumers
+    const source = `import { createChart, type NodeType } from '${pkgName}';
+
+const task: NodeType<{ done: boolean }> = {
+  render: (node) => {
+    const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    group.setAttribute('class', node.data?.done ? 'done' : 'todo');
+    return group;
+  },
+};
+
+export function mount(container: HTMLElement): () => void {
+  const chart = createChart(container, { nodeTypes: { task } });
+  return chart.on('node:move', ({ node, x, y }) => console.log(node.id, x + y));
+}
+`;
     writeProject(tsDir, { "esm.mts": source, "cjs.cts": source });
     run(
       process.execPath,
       [tsc, "--module", "nodenext", "--moduleResolution", "nodenext", "--strict", "--noEmit", "esm.mts", "cjs.cts"],
       tsDir,
     );
-    ok("TypeScript: types resolve under nodenext for ESM and CJS");
+    ok("TypeScript: createChart with a typed node type and listener compiles under nodenext for ESM and CJS");
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

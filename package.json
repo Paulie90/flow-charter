@@ -46,7 +46,7 @@
   "scripts": {
     "build": "tsdown",
     "build:watch": "tsdown --watch",
-    "check:package": "publint --strict && attw --pack . --exclude-entrypoints ./style.css && node scripts/check-package.mjs",
+    "check:package": "publint --strict && attw --pack . --exclude-entrypoints ./style.css && node scripts/check-package.mjs && size-limit",
     "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
     "dev": "vite playground",
     "format": "biome format --write .",
@@ -59,18 +59,26 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
+  "size-limit": [
+    {
+      "path": "dist/index.js",
+      "limit": "2.2 kB"
+    }
+  ],
   "simple-git-hooks": {
     "pre-commit": "npx biome check --staged --no-errors-on-unmatched"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.6",
     "@biomejs/biome": "2.6.11",
+    "@size-limit/preset-small-lib": "14.3.0",
     "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-v8": "5.1.2",
     "jsdom": "31.3.0",
     "playwright": "1.66.0",
     "publint": "0.3.25",
     "simple-git-hooks": "2.14.0",
+    "size-limit": "14.3.0",
     "tsdown": "0.23.10",
     "typescript": "6.0.3",
     "vite": "8.4.3",

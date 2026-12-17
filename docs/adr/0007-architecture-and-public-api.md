@@ -210,6 +210,20 @@ Results:
 - **CSS custom properties work:** `--fc-node-fill` resolves to the computed
   `fill` of the node `<rect>`.
 
+## Amendment (CHA-24, 2026-12-17)
+
+- `fitView()` is not in the `Chart` interface of CHA-24; it comes with the
+  viewport in CHA-18.
+- The drag round-trip (drag → `getDiagram()` / `toJSON()`) is tested in
+  CHA-19; CHA-24 tests the state round-trip through an internal `moveNode`.
+- An edge whose `type` is not a key of `options.edgeTypes` is a
+  `DiagramValidationError` issue (`edges[i].type`, with the edge id), like an
+  unknown node type. An edge without `type` uses the default look.
+- `ChartOptions.nodeTypes` is `Record<string, NodeType>` without `any`:
+  `NodeType` uses method syntax, so `NodeType<{ done: boolean }>` fits.
+- CHA-24 ships a minimal `ctx.measureText` (a `<text>` in a hidden group of
+  the chart SVG, `getBBox()`); CHA-17 extends it.
+
 ## Not verified
 
 - Pan and zoom performance with ~1000 nodes (CHA-12).

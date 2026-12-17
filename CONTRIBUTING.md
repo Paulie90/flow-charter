@@ -33,6 +33,11 @@ All at once:
 npm run typecheck && npm run lint && npm run format:check && npm test && npm run build && npm run check:package
 ```
 
+`npm run check:package` ends with `size-limit`: the minified and brotlied
+`dist/index.js` must stay under the limit in `package.json`
+([ADR 0009](docs/adr/0009-size-limit.md)). Raise the limit only on purpose, in
+the pull request that adds the code.
+
 `npm run format` fixes formatting. Test layers are described in
 [docs/testing.md](docs/testing.md).
 

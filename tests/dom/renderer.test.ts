@@ -1,11 +1,9 @@
 import type { Diagram, DiagramNode } from "index";
 import { DiagramValidationError } from "index";
 import { createRenderer } from "renderer/createRenderer";
-import type { NodeType, RenderContext, Renderer } from "renderer/types";
+import type { NodeType, Renderer } from "renderer/types";
 import { createSvgElement } from "utils/createSvgElement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-const context: RenderContext = { measureText: () => ({ width: 0, height: 0 }) };
 
 const box: NodeType<{ text?: string }> = {
   render: (node) => {
@@ -36,7 +34,7 @@ function setup(nodeType: NodeType = box): Setup {
   const container = document.createElement("div");
   document.body.append(container);
 
-  const renderer = createRenderer({ nodeTypes: { box: nodeType }, context });
+  const renderer = createRenderer({ nodeTypes: { box: nodeType } });
   renderer.mount(container);
 
   return { container, renderer };
@@ -65,14 +63,14 @@ describe("createRenderer", () => {
   });
 
   it("should throw when mounted on a detached container", () => {
-    const renderer = createRenderer({ nodeTypes: { box }, context });
+    const renderer = createRenderer({ nodeTypes: { box } });
 
     expect(() => renderer.mount(document.createElement("div"))).toThrow("attached to the document");
   });
 
   it("should throw when mounted twice or updated before mount", () => {
     const { container, renderer } = setup();
-    const unmounted = createRenderer({ nodeTypes: { box }, context });
+    const unmounted = createRenderer({ nodeTypes: { box } });
 
     expect(() => renderer.mount(container)).toThrow("already mounted");
     expect(() => unmounted.update(createDiagram([]))).toThrow("not mounted");
@@ -222,7 +220,7 @@ describe("createRenderer", () => {
     const render = vi.fn(box.render);
     const container = document.createElement("div");
     document.body.append(container);
-    const renderer = createRenderer({ nodeTypes: { box, other: { render } }, context });
+    const renderer = createRenderer({ nodeTypes: { box, other: { render } } });
     renderer.mount(container);
 
     renderer.update(createDiagram([createNode("a")]));
@@ -245,7 +243,7 @@ describe("createRenderer", () => {
   it("should throw when mounted after destroy", () => {
     const container = document.createElement("div");
     document.body.append(container);
-    const renderer = createRenderer({ nodeTypes: { box }, context });
+    const renderer = createRenderer({ nodeTypes: { box } });
 
     renderer.destroy();
 

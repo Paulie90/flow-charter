@@ -3,7 +3,8 @@ import { DiagramValidationError } from "model/DiagramValidationError";
 import type { Diagram, DiagramNode, DiagramValidationIssue } from "model/types";
 import { createSvgElement } from "utils/createSvgElement";
 import { setTranslate } from "utils/setTranslate";
-import type { Renderer, RendererOptions } from "./types";
+import { createMeasureText } from "./createMeasureText";
+import type { NodeType, RenderContext, Renderer, RendererOptions } from "./types";
 
 interface NodeEntry {
   element: SVGGElement;
@@ -13,6 +14,7 @@ interface NodeEntry {
 interface Mounted {
   svg: SVGSVGElement;
   nodesGroup: SVGGElement;
+  context: RenderContext;
 }
 
 /**
@@ -37,7 +39,7 @@ export function createRenderer(options: RendererOptions): Renderer {
 
     svg.append(nodesGroup);
     container.append(svg);
-    mounted = { svg, nodesGroup };
+    mounted = { svg, nodesGroup, context: { measureText: createMeasureText(svg) } };
   };
 
   const update = (diagram: Diagram): void => {
@@ -45,7 +47,7 @@ export function createRenderer(options: RendererOptions): Renderer {
     if (!mounted) throw new Error("Renderer is not mounted");
 
     validateDiagram(diagram);
-    checkNodeTypes(diagram, options.nodeTypes);
+    checkTypes(diagram, options);
 
     pending = diagram;
     frame ??= requestAnimationFrame(flush);
@@ -59,7 +61,7 @@ export function createRenderer(options: RendererOptions): Renderer {
     pending = undefined;
     if (!diagram || !mounted) return;
 
-    write(mounted.nodesGroup, entries, options, diagram);
+    write(mounted, entries, options.nodeTypes, diagram);
   };
 
   const destroy = (): void => {
@@ -88,9 +90,9 @@ export function createRenderer(options: RendererOptions): Renderer {
 }
 
 function write(
-  nodesGroup: SVGGElement,
+  { nodesGroup, context }: Mounted,
   entries: Map<string, NodeEntry>,
-  options: RendererOptions,
+  nodeTypes: Record<string, NodeType>,
   { nodes }: Diagram,
 ): void {
   const ids = new Set(nodes.map((node) => node.id));
@@ -106,7 +108,7 @@ function write(
 
   for (const node of nodes) {
     const entry = entries.get(node.id);
-    const element = entry ? updateNode(entry, options, node) : createNode(entries, options, node);
+    const element = entry ? updateNode(entry, nodeTypes, context, node) : createNode(entries, nodeTypes, context, node);
 
     // DOM order follows `nodes` (z-order); move only elements out of place
     const expected: Element | null = previous ? previous.nextElementSibling : nodesGroup.firstElementChild;
@@ -116,20 +118,30 @@ function write(
   }
 }
 
-function createNode(entries: Map<string, NodeEntry>, options: RendererOptions, node: DiagramNode): SVGGElement {
+function createNode(
+  entries: Map<string, NodeEntry>,
+  nodeTypes: Record<string, NodeType>,
+  context: RenderContext,
+  node: DiagramNode,
+): SVGGElement {
   const element = createSvgElement("g", { "data-node-id": node.id });
 
-  renderNode(element, options, node);
+  renderNode(element, nodeTypes, context, node);
   setTranslate(element, node);
   entries.set(node.id, { element, node: { ...node } });
 
   return element;
 }
 
-function updateNode(entry: NodeEntry, options: RendererOptions, node: DiagramNode): SVGGElement {
+function updateNode(
+  entry: NodeEntry,
+  nodeTypes: Record<string, NodeType>,
+  context: RenderContext,
+  node: DiagramNode,
+): SVGGElement {
   const { element, node: previous } = entry;
 
-  if (isContentChanged(previous, node)) renderNode(element, options, node);
+  if (isContentChanged(previous, node)) renderNode(element, nodeTypes, context, node);
   if (previous.x !== node.x || previous.y !== node.y) setTranslate(element, node);
 
   // a copy, so a node mutated in place by the caller still differs from the stored one
@@ -138,7 +150,12 @@ function updateNode(entry: NodeEntry, options: RendererOptions, node: DiagramNod
   return element;
 }
 
-function renderNode(element: SVGGElement, { nodeTypes, context }: RendererOptions, node: DiagramNode): void {
+function renderNode(
+  element: SVGGElement,
+  nodeTypes: Record<string, NodeType>,
+  context: RenderContext,
+  node: DiagramNode,
+): void {
   const nodeType = nodeTypes[node.type];
   // checked in update
   if (!nodeType) throw new Error(`Unknown node type ${JSON.stringify(node.type)}`);
@@ -147,20 +164,34 @@ function renderNode(element: SVGGElement, { nodeTypes, context }: RendererOption
   element.replaceChildren(nodeType.render(node, context));
 }
 
-function checkNodeTypes({ nodes }: Diagram, nodeTypes: RendererOptions["nodeTypes"]): void {
+/** Node types and edge types must be keys of the options; all problems are reported in one error. */
+function checkTypes({ nodes, edges }: Diagram, { nodeTypes, edgeTypes = {} }: RendererOptions): void {
   const issues: DiagramValidationIssue[] = [];
 
   nodes.forEach(({ id, type }, index) => {
-    if (Object.hasOwn(nodeTypes, type)) return;
+    if (!Object.hasOwn(nodeTypes, type)) reportUnknownType(issues, `nodes[${index}]`, id, "node", type);
+  });
 
-    issues.push({
-      path: `nodes[${index}].type`,
-      id,
-      message: `nodes[${index}] (id ${JSON.stringify(id)}): unknown node type ${JSON.stringify(type)}`,
-    });
+  edges.forEach(({ id, type }, index) => {
+    if (type !== undefined && !Object.hasOwn(edgeTypes, type))
+      reportUnknownType(issues, `edges[${index}]`, id, "edge", type);
   });
 
   if (issues.length > 0) throw new DiagramValidationError(issues);
+}
+
+function reportUnknownType(
+  issues: DiagramValidationIssue[],
+  owner: string,
+  id: string,
+  kind: "node" | "edge",
+  type: string,
+): void {
+  issues.push({
+    path: `${owner}.type`,
+    id,
+    message: `${owner} (id ${JSON.stringify(id)}): unknown ${kind} type ${JSON.stringify(type)}`,
+  });
 }
 
 function isContentChanged(previous: DiagramNode, node: DiagramNode): boolean {

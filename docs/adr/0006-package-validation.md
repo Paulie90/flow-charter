@@ -38,11 +38,11 @@ The validation has to run on the packed result, not on the source tree.
 
 ## Deferred
 
-- **Real API call in the install test**: `src/index.ts` is empty, so the test
-  checks import, resolution and types only. It is extended with the public API
-  (CHA-24); no temporary export was added to `src/`.
-- **size-limit**: not added (consistent with CHA-8); the limit is set once real
-  code exists (CHA-6, CHA-24).
+- **Real API call in the install test**: done in CHA-24. ESM and CJS check that
+  `createChart` is a function; the TypeScript check compiles `createChart` with a
+  typed node type and a typed listener.
+- **size-limit**: done in CHA-24, see
+  [ADR 0009](0009-size-limit.md).
 - **CI**: CHA-14 runs `pnpm build` and then `pnpm check:package`.
 
 ## Verification

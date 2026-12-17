@@ -56,7 +56,6 @@ describe("createRenderer performance", () => {
 
     const renderer = createRenderer({
       nodeTypes: { box },
-      context: { measureText: () => ({ width: 0, height: 0 }) },
     });
     renderer.mount(container);
 
