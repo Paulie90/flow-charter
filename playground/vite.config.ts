@@ -9,6 +9,8 @@ export default defineConfig({
       { find: /^flow-charter$/, replacement: src("index.ts") },
       { find: /^flow-charter\/style\.css$/, replacement: src("style.css") },
       { find: /^model\//, replacement: `${src("model")}/` },
+      { find: /^renderer\//, replacement: `${src("renderer")}/` },
+      { find: /^utils\//, replacement: `${src("utils")}/` },
     ],
   },
 });

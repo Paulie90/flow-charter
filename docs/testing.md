@@ -82,6 +82,10 @@ API to test before CHA-4:
   `getBoundingClientRect().width` is `0`.
 - `browser`: an SVG `<text>` has `getBBox().width > 0`.
 
+## Performance
+
+The renderer baseline with 1000 nodes and how to rerun it: [performance.md](performance.md).
+
 ## Not covered yet
 
 - Firefox, WebKit and Safari.
