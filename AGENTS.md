@@ -4,6 +4,14 @@ Instructions for coding agents working on flow-charter, a TypeScript library for
 Architecture and public API decisions: [ADR 0007](docs/adr/0007-architecture-and-public-api.md). Other decisions:
 [docs/adr/](docs/adr/). Read the ADR before changing the model, renderer or public API.
 
+## Requirements 0.1
+
+[docs/basic-analysis-0.1.md](docs/basic-analysis-0.1.md) is the source of truth for the 0.1 business requirements.
+
+- Before every plan and every implementation, check the planned change against this file.
+- On any difference (with the task, an ADR, existing code or a new decision), stop and ask the user whether to follow
+  the file or to update the file with the new guideline. Do not resolve it yourself.
+
 ## Commands
 
 Run the checks in CI order before handing work over:
