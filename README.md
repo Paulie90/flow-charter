@@ -38,7 +38,7 @@ downloads the browser for the browser test layer ([docs/testing.md](docs/testing
 
 Decisions and details: `docs/adr/` (package manager, TypeScript, build, lint and
 format, package name and license, package validation, architecture and public
-API) and [docs/testing.md](docs/testing.md).
+API, runtime dependencies) and [docs/testing.md](docs/testing.md).
 
 ## Playground
 

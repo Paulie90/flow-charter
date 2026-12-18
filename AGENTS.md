@@ -1,8 +1,9 @@
 # AGENTS.md
 
 Instructions for coding agents working on flow-charter, a TypeScript library for drawing flowcharts in SVG.
-Architecture and public API decisions: [ADR 0007](docs/adr/0007-architecture-and-public-api.md). Other decisions:
-[docs/adr/](docs/adr/). Read the ADR before changing the model, renderer or public API.
+Architecture and public API of 0.1: [ADR 0010](docs/adr/0010-architecture-and-public-api-0.1.md), built on the
+requirements below; it supersedes [ADR 0007](docs/adr/0007-architecture-and-public-api.md) in part. Other decisions:
+[docs/adr/](docs/adr/). Read ADR 0010 before changing the model, renderer or public API.
 
 ## Requirements 0.1
 
@@ -11,6 +12,9 @@ Architecture and public API decisions: [ADR 0007](docs/adr/0007-architecture-and
 - Before every plan and every implementation, check the planned change against this file.
 - On any difference (with the task, an ADR, existing code or a new decision), stop and ask the user whether to follow
   the file or to update the file with the new guideline. Do not resolve it yourself.
+- Every change to this file also updates its copy in Linear, in the same task: the document "Założenia biznesowe 0.1"
+  of the project "Biblioteka schematów przepływu (npm, TypeScript)" (P-CHA-1). Below its "Kopia" note the copy
+  matches the file exactly.
 
 ## Commands
 
@@ -29,13 +33,17 @@ Run one test file with `npx vitest run <file>`. The `browser` layer needs `npx p
 
 ## Architecture constraints
 
-- No layout in the library: the client supplies `x`, `y`, `width`, `height` of every node. Do not add auto-layout or
-  layout dependencies.
-- The model and edge geometry do not touch the DOM and run in Node. Only rendering needs the browser.
+- No layout in the library: the host supplies `x` and `y` of every node; the size comes from the node type. Do not add
+  auto-layout or layout dependencies.
+- The model, Link geometry, grid and collisions do not touch the DOM and run in Node. Only rendering needs the browser.
+- Pointer input goes through Pointer Events, not `mouse*` or `touch*` events, so touch editing can be added later.
+- Supported browsers: the last two versions of Chrome, Edge, Firefox and Safari on desktop; Safari iOS and Chrome
+  Android for touch navigation only.
 - The public API is exactly what `src/index.ts` exports. Everything else is internal; do not export it to make a test
   easier.
 - `src/` never imports from `playground/` or `tests/`.
-- No runtime dependencies. Adding one needs an ADR.
+- Runtime dependencies: MIT only, preferred to own code when one covers the need. Ask the owner before adding any,
+  with the name, version, licence, bundle size and reason (ADR 0011).
 
 ## TypeScript rules for this library
 

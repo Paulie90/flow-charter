@@ -7,7 +7,9 @@ eventami DOM, kod jest w TypeScript.
 - Źródło: wstępny opis zadania i wywiad doprecyzowujący.
 - Status: wszystkie punkty są ustalone (opis wstępny, wywiad, przegląd założeń domyślnych i porównanie z Linearem).
   Kwestii otwartych brak (rozdz. 17).
-- Nazwy metod, eventów, opcji i klas CSS są robocze. Ostateczne nazwy ustala projekt API.
+- Nazwy metod, eventów, opcji i klas CSS są robocze. Ostateczne nazwy ustala projekt API (CHA-28). Ustalone
+  2026-12-17: typy danych `DiagramNode` i `DiagramLink`, sygnatury przeliczania współrzędnych, zachowanie po
+  `destroy()`, `getSelection()`, `VetoError`, kontener w dokumencie.
 
 ---
 
@@ -65,7 +67,7 @@ Host podaje listę typów przy tworzeniu instancji. Lista jest stała przez cał
 
 | Pole | Typ | Wymagane | Opis |
 | --- | --- | --- | --- |
-| `id` | string | tak | Unikalne w liście typów. Wartość `Node.type` wskazuje na nie. |
+| `id` | string | tak | Unikalne w liście typów. Wartość `DiagramNode.type` wskazuje na nie. |
 | `label` | string | tak | Nazwa wyświetlana typu, np. do palety hosta. Biblioteka jej nie rysuje. |
 | `shape` | `"rect" \| "rounded-rect" \| "diamond" \| "ellipse"` | tak | Kształt z wbudowanego zestawu. |
 | `width`, `height` | number | tak | Rozmiar Node'a w jednostkach Workspace. Większy od 0, wielokrotność `gridSize`. |
@@ -75,7 +77,7 @@ Host podaje listę typów przy tworzeniu instancji. Lista jest stała przez cał
 - Typ nie ma domyślnej nazwy Node'a.
 - Własne kształty (path SVG) są poza 0.1.
 
-### 4.2 Node
+### 4.2 Node (typ `DiagramNode`)
 
 | Pole | Typ | Wymagane | Opis |
 | --- | --- | --- | --- |
@@ -101,7 +103,7 @@ Host podaje listę typów przy tworzeniu instancji. Lista jest stała przez cał
 - Obszar trafienia ma promień ok. 8 px ekranu, niezależnie od zoomu.
 - Porty nie są elementami danych. Link wskazuje Port parą `nodeId` i `portId`.
 
-### 4.4 Link
+### 4.4 Link (typ `DiagramLink`)
 
 | Pole | Typ | Wymagane | Opis |
 | --- | --- | --- | --- |
@@ -133,8 +135,8 @@ Przeliczenie: `ekran = pan + punktWorkspace × zoom`.
 ```ts
 interface Diagram {
   version: 1;          // wymagane; wersja schematu danych, do migracji w kolejnych wersjach
-  nodes: Node[];
-  links: Link[];
+  nodes: DiagramNode[];
+  links: DiagramLink[];
   viewport?: { pan: { x: number; y: number }; zoom: number }; // brak = wartości domyślne
 }
 ```
@@ -145,7 +147,7 @@ interface Diagram {
 
 | Opcja | Domyślnie | Opis |
 | --- | --- | --- |
-| `container` | wymagane | Element HTML, w którym biblioteka rysuje Workspace. Rozmiar kontenera ustala host. |
+| `container` | wymagane | Element HTML, w którym biblioteka rysuje Workspace. Rozmiar kontenera ustala host. Przy `createChart` musi być podłączony do dokumentu (pomiar tekstu przez `getBBox()`). |
 | `nodeTypes` | wymagane | Lista typów Node'ów (4.1). |
 | `diagram` | pusty diagram | Dane początkowe (4.6). |
 | `gridSize` | `20` | Krok siatki przyciągania w jednostkach Workspace. |
@@ -167,7 +169,6 @@ Błędy:
 
 - typy:
   - zdublowane id,
-  - nieznany `shape`,
   - `width` / `height` nie są dodatnią wielokrotnością `gridSize`;
 - id:
   - puste,
@@ -177,7 +178,6 @@ Błędy:
   - `x` / `y` nie jest liczbą skończoną;
 - Link:
   - nieistniejący Node,
-  - nieistniejący `portId`,
   - Port połączony sam ze sobą,
   - duplikat (w dowolnym kierunku);
 - viewport:
@@ -337,7 +337,8 @@ wysyłają niczego. Host nie może traktować pozycji z `node:drag` jako stanu. 
 - Klik na element zaznacza go, a klik na puste tło odznacza.
 - Zaznaczony element ma klasę `--selected`. Każda zmiana wysyła event `selection:change`.
 - Usunięcie zaznaczonego elementu czyści zaznaczenie i wysyła `selection:change`.
-- API: `getSelection()`, `select(id | null)`.
+- API: `getSelection()` zwraca `{ kind: "node" | "link", id }` albo `null` (jak `selection:change`),
+  `select(id | null)`.
 - Zaznaczanie działa też w trybie read-only.
 - Brak zaznaczania wielu elementów i prostokąta zaznaczenia.
 
@@ -372,7 +373,8 @@ wysyłają niczego. Host nie może traktować pozycji z `node:drag` jako stanu. 
 
 - W UI biblioteki nie ma palety ani gestu dodawania. Host dodaje Node przez `createNode`.
 - Do drag & drop z palety hosta biblioteka daje `screenToWorkspace(clientX, clientY)` oraz
-  `workspaceToScreen`.
+  `workspaceToScreen(x, y)`. Współrzędne ekranu to `clientX` / `clientY` zdarzeń DOM; obie metody zwracają
+  `Point`.
 - Gdy pozycja jest zajęta, Node trafia na najbliższą wolną pozycję (rozdz. 9).
 
 ### 8.9 Pan i zoom
@@ -476,7 +478,8 @@ wysyłają niczego. Host nie może traktować pozycji z `node:drag` jako stanu. 
   - gesty edycji są ignorowane: przeciąganie, tworzenie i przepinanie Linków, Delete, edycja nazw;
   - pan, zoom, kliknięcia i zaznaczanie działają;
   - wywołania API czekają w kolejce i wykonują się po kolei.
-- **Odmowa przy API:** metoda zwraca odrzucony Promise z dedykowanym błędem veto (nazwa akcji, id elementu).
+- **Odmowa przy API:** metoda zwraca odrzucony Promise z błędem `VetoError` (pola `action`: nazwa akcji, `id`:
+  id elementu).
 - **Odmowa w UI:** zmiana się cofa, bez eventu.
 - Kaskada przy usuwaniu Node'a: jedno veto `beforeNodeRemove` z listą Linków. Linki nie dostają osobnego
   `beforeLinkRemove`.
@@ -488,30 +491,32 @@ Instancję tworzy fabryka `createChart(options)`. Metody zmieniające dane są a
 
 | Metoda | Wynik | Opis |
 | --- | --- | --- |
-| `createNode({ type, x, y, name?, id?, data? })` | `Promise<Node>` | Snap i najbliższa wolna pozycja. Bez `id` biblioteka generuje UUID. |
+| `createNode({ type, x, y, name?, id?, data? })` | `Promise<DiagramNode>` | Snap i najbliższa wolna pozycja. Bez `id` biblioteka generuje UUID. |
 | `removeNode(id)` | `Promise<void>` | Usuwa kaskadowo Linki. |
-| `moveNode(id, { x, y })` | `Promise<Node>` | Snap i najbliższa wolna pozycja. |
-| `renameNode(id, name)` | `Promise<Node>` | |
-| `createLink({ source, target, name?, id?, data? })` | `Promise<Link>` | Reguły połączeń z 4.4. |
+| `moveNode(id, { x, y })` | `Promise<DiagramNode>` | Snap i najbliższa wolna pozycja. |
+| `renameNode(id, name)` | `Promise<DiagramNode>` | |
+| `createLink({ source, target, name?, id?, data? })` | `Promise<DiagramLink>` | Reguły połączeń z 4.4. |
 | `removeLink(id)` | `Promise<void>` | |
-| `reconnectLink(id, { source?, target? })` | `Promise<Link>` | |
-| `renameLink(id, name)` | `Promise<Link>` | |
+| `reconnectLink(id, { source?, target? })` | `Promise<DiagramLink>` | |
+| `renameLink(id, name)` | `Promise<DiagramLink>` | |
 | `load(diagram)` | `Promise<void>` | Podmienia cały stan. Bez veto, czeka w kolejce, przy błędzie walidacji odrzuca z listą problemów. Wysyła jeden event `diagram:load`. Anuluje trwający gest. |
 | `getState()` | `Diagram` | Kopia stanu (Node'y, Linki, viewport) w formacie 4.6. |
 | `setViewport({ pan?, zoom? })` | `void` | Zoom obcięty do limitów. |
 | `fitView()` | `void` | |
-| `screenToWorkspace(point)` / `workspaceToScreen(point)` | `Point` | |
-| `getSelection()` / `select(id \| null)` | | |
+| `screenToWorkspace(clientX, clientY)` / `workspaceToScreen(x, y)` | `Point` | Ekran: `clientX` / `clientY` zdarzeń DOM (8.8). |
+| `getSelection()` / `select(id \| null)` | `{ kind: "node" \| "link", id } \| null` / `void` | |
 | `setReadOnly(value)` | `void` | |
 | `on(event, listener)` | `() => void` | Zwraca funkcję wyrejestrowania. |
-| `destroy()` | `void` | Usuwa DOM i listenery. Kolejne wywołania nic nie robią. |
+| `destroy()` | `void` | Usuwa DOM i listenery. Kolejne wywołania `destroy()` nic nie robią. |
 
 - Błędne argumenty kończą się odrzuconym Promise z opisem błędu. Przykłady: nieistniejące id, nieznany typ,
-  nieistniejący Port, złamana reguła połączeń.
+  złamana reguła połączeń.
 - Id generuje `crypto.randomUUID()`. Ta funkcja działa tylko w bezpiecznym kontekście (HTTPS, localhost), więc
   potrzebny jest zapasowy generator.
 - Wywołanie API, które usuwa lub przesuwa element objęty trwającym gestem użytkownika, anuluje ten gest.
 - Walidacja danych nie jest osobną funkcją publiczną: wykonują ją `createChart` i `load()`.
+- Po `destroy()`: oczekujące w kolejce i kolejne wywołania metod zmieniających dane kończą się odrzuconym Promise z
+  błędem, a pozostałe metody (poza `destroy()`) rzucają błąd.
 
 ## 12. Eventy
 
