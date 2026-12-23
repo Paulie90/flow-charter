@@ -43,7 +43,8 @@ async function main() {
   try {
     // `--ignore-scripts` skips `prepare` (git hook setup), not needed for the tarball.
     const out = run("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", tmp], root);
-    const packed = JSON.parse(out)[pkgName];
+    // npm 12 prints an object keyed by package name, npm 11 (bundled with Node 26) an array.
+    const [packed] = Object.values(JSON.parse(out));
     const tarball = path.join(tmp, packed.filename);
     const files = packed.files.map((file) => file.path);
     const { exports } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
