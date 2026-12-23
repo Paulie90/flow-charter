@@ -1,7 +1,7 @@
 import { collectIdIssues } from "./collectIdIssues";
 import { collectLinkIssues } from "./collectLinkIssues";
 import { createIssue } from "./createIssue";
-import type { Diagram, DiagramValidationIssue, Node, NodeType, Viewport } from "./types";
+import type { Diagram, DiagramNode, DiagramValidationIssue, NodeType, Viewport } from "./types";
 
 const AXES = ["x", "y"] as const;
 
@@ -23,7 +23,7 @@ export function collectDiagramIssues(
   ];
 }
 
-function collectNodeIssues(node: Node, path: string, typeIds: ReadonlySet<string>): DiagramValidationIssue[] {
+function collectNodeIssues(node: DiagramNode, path: string, typeIds: ReadonlySet<string>): DiagramValidationIssue[] {
   const positionIssues = AXES.filter((axis) => !Number.isFinite(node[axis])).map((axis) =>
     createIssue(`${path}.${axis}`, `${axis} must be a finite number`, node.id),
   );

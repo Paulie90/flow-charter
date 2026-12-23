@@ -1,7 +1,15 @@
 import { PORT_IDS } from "model/constants";
 import { DiagramValidationError } from "model/DiagramValidationError";
 import { normalizeDiagram } from "model/normalizeDiagram";
-import type { Diagram, DiagramRules, DiagramValidationIssue, Link, Node, NodeType, PortRef } from "model/types";
+import type {
+  Diagram,
+  DiagramLink,
+  DiagramNode,
+  DiagramRules,
+  DiagramValidationIssue,
+  NodeType,
+  PortRef,
+} from "model/types";
 import { describe, expect, it } from "vitest";
 
 const A_RIGHT: PortRef = { nodeId: "a", portId: "right-1" };
@@ -40,13 +48,13 @@ function createDiagram(): Diagram {
 function patchNode(patch: object): Diagram {
   const diagram = createDiagram();
 
-  return { ...diagram, nodes: diagram.nodes.map((node, index): Node => (index ? node : { ...node, ...patch })) };
+  return { ...diagram, nodes: diagram.nodes.map((node, index): DiagramNode => (index ? node : { ...node, ...patch })) };
 }
 
 function patchLink(patch: object): Diagram {
   const diagram = createDiagram();
 
-  return { ...diagram, links: diagram.links.map((link, index): Link => (index ? link : { ...link, ...patch })) };
+  return { ...diagram, links: diagram.links.map((link, index): DiagramLink => (index ? link : { ...link, ...patch })) };
 }
 
 function addLink(source: PortRef, target: PortRef): Diagram {

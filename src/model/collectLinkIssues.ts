@@ -1,11 +1,14 @@
 import { PORT_IDS } from "./constants";
 import { createConnectionKey } from "./createConnectionKey";
 import { createIssue } from "./createIssue";
-import type { DiagramValidationIssue, Link } from "./types";
+import type { DiagramLink, DiagramValidationIssue } from "./types";
 
 const LINK_ENDS = ["source", "target"] as const;
 
-export function collectLinkIssues(links: readonly Link[], nodeIds: ReadonlySet<string>): DiagramValidationIssue[] {
+export function collectLinkIssues(
+  links: readonly DiagramLink[],
+  nodeIds: ReadonlySet<string>,
+): DiagramValidationIssue[] {
   const firstPaths = new Map<string, string>();
 
   return links.flatMap((link, index) => {
@@ -27,7 +30,7 @@ export function collectLinkIssues(links: readonly Link[], nodeIds: ReadonlySet<s
   });
 }
 
-function collectEndIssues(link: Link, path: string, nodeIds: ReadonlySet<string>): DiagramValidationIssue[] {
+function collectEndIssues(link: DiagramLink, path: string, nodeIds: ReadonlySet<string>): DiagramValidationIssue[] {
   return LINK_ENDS.flatMap((end) => {
     const { nodeId, portId } = link[end];
     const issues: DiagramValidationIssue[] = [];
@@ -45,6 +48,6 @@ function collectEndIssues(link: Link, path: string, nodeIds: ReadonlySet<string>
   });
 }
 
-function isSelfConnected({ source, target }: Link): boolean {
+function isSelfConnected({ source, target }: DiagramLink): boolean {
   return source.nodeId === target.nodeId && source.portId === target.portId;
 }
