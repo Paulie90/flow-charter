@@ -69,13 +69,14 @@ so a publish cannot ship a broken package. The package is `private: true` until 
 
 ## Coverage
 
-Provider v8, `include: ['src/**/*.ts']`, **no thresholds** while `src/` is empty.
-Add thresholds once the public API from CHA-4 exists.
+Provider v8, `include: ['src/**/*.ts']`, **no thresholds** while `src/` has no public API.
+Add thresholds once the public API from CHA-32 exists.
 
 ## Current tests
 
-Three smoke tests document the difference between the layers; there is no public
-API to test before CHA-4:
+The helpers in `src/utils/` have tests in `unit` (`createEmitter`) and `dom`
+(`createSvgElement`, `setTranslate`). Three smoke tests document the difference
+between the layers; there is no public API to test before CHA-32:
 
 - `unit`: `document` is `undefined`.
 - `dom`: an SVG element can be created in the SVG namespace, and its
@@ -84,7 +85,7 @@ API to test before CHA-4:
 
 ## Performance
 
-The renderer baseline with 1000 nodes and how to rerun it: [performance.md](performance.md).
+The 0.1 target and the state of the measurements: [performance.md](performance.md).
 
 ## Not covered yet
 
