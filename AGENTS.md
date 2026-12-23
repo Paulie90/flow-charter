@@ -1,8 +1,9 @@
 # AGENTS.md
 
 Instructions for coding agents working on flow-charter, a TypeScript library for drawing flowcharts in SVG.
-Architecture and public API decisions: [ADR 0007](docs/adr/0007-architecture-and-public-api.md). Other decisions:
-[docs/adr/](docs/adr/). Read the ADR before changing the model, renderer or public API.
+Architecture and public API decisions: [ADR 0010](docs/adr/0010-architecture-and-public-api-0.1.md), based on the
+[0.1 requirements](docs/basic-analysis-0.1.md). Other decisions: [docs/adr/](docs/adr/). Read the ADR before changing
+the model, renderer or public API.
 
 ## Requirements 0.1
 
@@ -29,13 +30,17 @@ Run one test file with `npx vitest run <file>`. The `browser` layer needs `npx p
 
 ## Architecture constraints
 
-- No layout in the library: the client supplies `x`, `y`, `width`, `height` of every node. Do not add auto-layout or
-  layout dependencies.
+- No layout in the library: the host supplies `x` and `y` of every node, and the size comes from the node type. Do not
+  add auto-layout or layout dependencies.
+- Node types are data (`shape`, `width`, `height`), not code: no `render` or `anchor` functions from the host.
 - The model and edge geometry do not touch the DOM and run in Node. Only rendering needs the browser.
 - The public API is exactly what `src/index.ts` exports. Everything else is internal; do not export it to make a test
   easier.
 - `src/` never imports from `playground/` or `tests/`.
-- No runtime dependencies. Adding one needs an ADR.
+- Runtime dependencies: prefer an existing MIT-licensed library to own code, but ask the project owner before adding
+  any, and record it in an ADR ([ADR 0011](docs/adr/0011-runtime-dependencies.md)).
+- Input uses Pointer Events. Supported browsers: the last two versions of Chrome, Edge, Firefox and Safari on desktop;
+  Safari on iOS and Chrome on Android for touch navigation only.
 
 ## TypeScript rules for this library
 

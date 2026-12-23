@@ -7,8 +7,10 @@
 
 ADR 0006 deferred a size check until the package had real code. With the
 public instance API (CHA-24) the package has `createChart`, the renderer and
-the model. The library promises no runtime dependencies (ADR 0007), so its
-size should only grow on purpose.
+the model. Runtime dependencies are allowed with the owner's approval
+([ADR 0011](0011-runtime-dependencies.md), which replaces the "no runtime
+dependencies" rule of ADR 0007) and count towards the size, so it should only
+grow on purpose.
 
 ## Decision
 
