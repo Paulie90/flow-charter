@@ -38,9 +38,9 @@ The validation has to run on the packed result, not on the source tree.
 
 ## Deferred
 
-- **Real API call in the install test**: done in CHA-24. ESM and CJS check that
-  `createChart` is a function; the TypeScript check compiles `createChart` with a
-  typed node type and a typed listener.
+- **Real API call in the install test**: added in CHA-24, removed in CHA-39 together
+  with the ADR 0007 API. The install test only imports the package again until
+  the 0.1 API exists (CHA-32).
 - **size-limit**: done in CHA-24, see
   [ADR 0009](0009-size-limit.md).
 - **CI**: CHA-14 runs `pnpm build` and then `pnpm check:package`.
