@@ -9,7 +9,7 @@ export type NodeShape = (typeof NODE_SHAPES)[number];
 
 /** Supplied by the host when the chart is created; fixed for the life of the instance. */
 export interface NodeType {
-  /** Unique in the list of types; `Node.type` points to it. */
+  /** Unique in the list of types; `DiagramNode.type` points to it. */
   id: string;
   /** Display name for the host, e.g. in a palette. The library does not draw it. */
   label: string;
@@ -23,7 +23,7 @@ export interface NodeType {
 }
 
 /** The size comes from the node type and is not part of the data. */
-export interface Node {
+export interface DiagramNode {
   /** Unique in the diagram, among nodes and links together. */
   id: string;
   /** Id of a node type. */
@@ -45,7 +45,7 @@ export interface PortRef {
 }
 
 /** Directed connection from the `source` port to the `target` port. */
-export interface Link {
+export interface DiagramLink {
   /** Unique in the diagram, among nodes and links together. */
   id: string;
   source: PortRef;
@@ -64,8 +64,8 @@ export interface Viewport {
 export interface Diagram {
   /** Version of the data schema. */
   version: 1;
-  nodes: Node[];
-  links: Link[];
+  nodes: DiagramNode[];
+  links: DiagramLink[];
   viewport?: Viewport;
 }
 

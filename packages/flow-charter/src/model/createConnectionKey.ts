@@ -1,7 +1,7 @@
-import type { Link, PortRef } from "./types";
+import type { DiagramLink, PortRef } from "./types";
 
 /** Returns the same key for A→B and B→A: only one link may join a pair of ports, whatever its direction. */
-export function createConnectionKey({ source, target }: Pick<Link, "source" | "target">): string {
+export function createConnectionKey({ source, target }: Pick<DiagramLink, "source" | "target">): string {
   return JSON.stringify([createPortKey(source), createPortKey(target)].sort());
 }
 
