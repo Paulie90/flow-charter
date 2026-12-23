@@ -1,14 +1,56 @@
-// Validates the built package: packed file list and install test in clean projects.
-// Run after `npm run build` (see docs/adr/0006-package-validation.md).
+// Validates one built package: packed file list and install test in clean projects.
+// Usage: node scripts/check-package.mjs <package dir>, after `npm run build`
+// (see docs/adr/0006-package-validation.md and docs/adr/0012-monorepo.md).
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const root = path.resolve(import.meta.dirname, "..");
-const tsc = path.join(root, "node_modules", "typescript", "bin", "tsc");
+const repoRoot = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(process.argv[2] ?? ".");
+const tsc = path.join(repoRoot, "node_modules", "typescript", "bin", "tsc");
 const shell = process.platform === "win32"; // npm is a .cmd file on Windows
-const pkgName = "flow-charter";
+const pkgName = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).name;
+
+// Per package: dependencies to pack and install next to it, plus the consumer smoke snippets.
+const CHECKS = {
+  "flow-charter": {
+    dependencies: [],
+    esm: `const { createChart } = await import('${pkgName}');
+         if (typeof createChart !== 'function') process.exit(1);
+         if (!import.meta.resolve('${pkgName}/style.css').endsWith('dist/style.css')) process.exit(1);`,
+    cjs: `const { createChart } = require('${pkgName}');
+         if (typeof createChart !== 'function') process.exit(1);
+         if (!require.resolve('${pkgName}/style.css').endsWith('style.css')) process.exit(1);`,
+    ts: `import { createChart, type NodeType } from '${pkgName}';
+
+const task: NodeType<{ done: boolean }> = {
+  render: (node) => {
+    const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    group.setAttribute('class', node.data?.done ? 'done' : 'todo');
+    return group;
+  },
+};
+
+export function mount(container: HTMLElement): () => void {
+  const chart = createChart(container, { nodeTypes: { task } });
+  return chart.on('node:move', ({ node, x, y }) => console.log(node.id, x + y));
+}
+`,
+  },
+  "flow-charter-react": {
+    // flow-charter is not on the registry yet, so its tarball is installed together with this one
+    dependencies: [path.join(repoRoot, "packages", "flow-charter")],
+    esm: `const { CREATE_CHART } = await import('${pkgName}');
+         if (typeof CREATE_CHART !== 'function') process.exit(1);`,
+    cjs: `const { CREATE_CHART } = require('${pkgName}');
+         if (typeof CREATE_CHART !== 'function') process.exit(1);`,
+    ts: `import { CREATE_CHART } from '${pkgName}';
+
+export const create: typeof CREATE_CHART = CREATE_CHART;
+`,
+  },
+};
 
 const ok = (message) => console.log(`ok ${message}`);
 
@@ -26,6 +68,13 @@ function exportTargets(value) {
   return Object.values(value).flatMap(exportTargets);
 }
 
+function pack(dir, destination) {
+  // `--ignore-scripts` skips `prepare` (git hook setup), not needed for the tarball.
+  const out = run("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", destination], dir);
+  const [packed] = Object.values(JSON.parse(out));
+  return packed;
+}
+
 function writeProject(dir, files) {
   fs.mkdirSync(dir, { recursive: true });
   for (const [name, content] of Object.entries(files)) {
@@ -34,6 +83,9 @@ function writeProject(dir, files) {
 }
 
 async function main() {
+  const check = CHECKS[pkgName];
+  if (!check) throw new Error(`No checks defined for package ${pkgName}`);
+
   if (!fs.existsSync(path.join(root, "dist"))) {
     throw new Error("dist/ does not exist: run `npm run build` first.");
   }
@@ -41,9 +93,8 @@ async function main() {
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "flow-charter-check-"));
   try {
-    // `--ignore-scripts` skips `prepare` (git hook setup), not needed for the tarball.
-    const out = run("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", tmp], root);
-    const packed = JSON.parse(out)[pkgName];
+    const packed = pack(root, tmp);
+    const dependencyTarballs = check.dependencies.map((dir) => path.join(tmp, pack(dir, tmp).filename));
     const tarball = path.join(tmp, packed.filename);
     const files = packed.files.map((file) => file.path);
     const { exports } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -62,63 +113,30 @@ async function main() {
 
     const install = (dir, type) => {
       writeProject(dir, { "package.json": JSON.stringify({ name: "consumer", type }) });
-      run("npm", ["install", tarball, "--no-audit", "--no-fund", "--no-package-lock"], dir);
+      run("npm", ["install", tarball, ...dependencyTarballs, "--no-audit", "--no-fund", "--no-package-lock"], dir);
     };
 
     const esmDir = path.join(tmp, "esm");
     install(esmDir, "module");
-    run(
-      process.execPath,
-      [
-        "--input-type=module",
-        "-e",
-        `const { createChart } = await import('${pkgName}');
-         if (typeof createChart !== 'function') process.exit(1);
-         if (!import.meta.resolve('${pkgName}/style.css').endsWith('dist/style.css')) process.exit(1);`,
-      ],
-      esmDir,
-    );
-    ok("ESM: createChart imports and style.css resolves in plain Node");
+    run(process.execPath, ["--input-type=module", "-e", check.esm], esmDir);
+    ok("ESM: the package imports in plain Node");
 
     const cjsDir = path.join(tmp, "cjs");
     install(cjsDir, "commonjs");
-    run(
-      process.execPath,
-      [
-        "-e",
-        `const { createChart } = require('${pkgName}');
-         if (typeof createChart !== 'function') process.exit(1);
-         if (!require.resolve('${pkgName}/style.css').endsWith('style.css')) process.exit(1);`,
-      ],
-      cjsDir,
-    );
-    ok("CJS: createChart requires and style.css resolves in plain Node");
+    run(process.execPath, ["-e", check.cjs], cjsDir);
+    ok("CJS: the package requires in plain Node");
 
     const tsDir = path.join(tmp, "ts");
     install(tsDir, "module");
-    // a typed node type and listener prove the public types work for consumers
-    const source = `import { createChart, type NodeType } from '${pkgName}';
-
-const task: NodeType<{ done: boolean }> = {
-  render: (node) => {
-    const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    group.setAttribute('class', node.data?.done ? 'done' : 'todo');
-    return group;
-  },
-};
-
-export function mount(container: HTMLElement): () => void {
-  const chart = createChart(container, { nodeTypes: { task } });
-  return chart.on('node:move', ({ node, x, y }) => console.log(node.id, x + y));
-}
-`;
+    // a typed consumer proves the public types work
+    const source = check.ts;
     writeProject(tsDir, { "esm.mts": source, "cjs.cts": source });
     run(
       process.execPath,
       [tsc, "--module", "nodenext", "--moduleResolution", "nodenext", "--strict", "--noEmit", "esm.mts", "cjs.cts"],
       tsDir,
     );
-    ok("TypeScript: createChart with a typed node type and listener compiles under nodenext for ESM and CJS");
+    ok("TypeScript: a typed consumer compiles under nodenext for ESM and CJS");
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

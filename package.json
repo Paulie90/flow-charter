@@ -1,70 +1,35 @@
 {
-  "name": "flow-charter",
+  "name": "flow-charter-monorepo",
   "version": "0.0.0",
-  "description": "TypeScript library for drawing flowcharts.",
   "private": true,
   "type": "module",
   "license": "MIT",
   "author": "Pawel Baran",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Paulie90/flow-charter.git"
+    "url": "git+https://github.com/Paulie90/flow-charter.git",
+    "directory": "packages/flow-charter"
   },
-  "keywords": [
-    "flowchart",
-    "flow-chart",
-    "diagram",
-    "typescript"
+  "workspaces": [
+    "packages/*"
   ],
-  "files": [
-    "dist"
-  ],
-  "sideEffects": [
-    "*.css"
-  ],
-  "main": "./dist/index.cjs",
-  "module": "./dist/index.js",
-  "types": "./dist/index.d.cts",
-  "exports": {
-    ".": {
-      "import": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "require": {
-        "types": "./dist/index.d.cts",
-        "default": "./dist/index.cjs"
-      }
-    },
-    "./style.css": "./dist/style.css",
-    "./package.json": "./package.json"
-  },
   "packageManager": "npm@12.2.3",
   "engines": {
     "node": ">=26"
   },
   "scripts": {
-    "build": "tsdown",
-    "build:watch": "tsdown --watch",
-    "check:package": "publint --strict && attw --pack . --exclude-entrypoints ./style.css && node scripts/check-package.mjs && size-limit",
-    "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run build --workspaces",
+    "check:package": "npm run check:package --workspaces",
+    "clean": "npm run clean --workspaces",
     "dev": "vite playground",
     "format": "biome format --write .",
     "format:check": "biome format .",
     "lint": "biome check --formatter-enabled=false .",
     "prepare": "simple-git-hooks",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build && npm run check:package",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
-    "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "test": "npm test --workspaces",
+    "test:coverage": "npm run test:coverage --workspaces",
+    "typecheck": "npm run typecheck --workspaces"
   },
-  "size-limit": [
-    {
-      "path": "dist/index.js",
-      "limit": "2.2 kB"
-    }
-  ],
   "simple-git-hooks": {
     "pre-commit": "npx biome check --staged --no-errors-on-unmatched"
   },

@@ -1,6 +1,6 @@
 # 0003. Library build
 
-- Status: accepted
+- Status: accepted; amended by [ADR 0012](0012-monorepo.md): `src/` and `tsdown.config.ts` live in each package
 - Date: 2026-12-15
 
 ## Context

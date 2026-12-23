@@ -1,6 +1,8 @@
 # AGENTS.md
 
-Instructions for coding agents working on flow-charter, a TypeScript library for drawing flowcharts in SVG.
+Instructions for coding agents working on flow-charter, a TypeScript library for drawing flowcharts in SVG. The repo is
+an npm workspaces monorepo ([ADR 0012](docs/adr/0012-monorepo.md)): `packages/flow-charter` (core) and
+`packages/flow-charter-react` (React component).
 Architecture and public API of 0.1: [ADR 0010](docs/adr/0010-architecture-and-public-api-0.1.md), built on the
 requirements below; it supersedes [ADR 0007](docs/adr/0007-architecture-and-public-api.md) in part. Other decisions:
 [docs/adr/](docs/adr/). Read ADR 0010 before changing the model, renderer or public API.
@@ -18,18 +20,18 @@ requirements below; it supersedes [ADR 0007](docs/adr/0007-architecture-and-publ
 
 ## Commands
 
-Run the checks in CI order before handing work over:
+Run the checks from the repo root, in CI order, before handing work over (they cover every package):
 
 ```bash
-npm run typecheck      # tsc --noEmit
+npm run typecheck      # tsc --noEmit per package
 npm run lint           # biome check without the formatter
 npm run format:check   # npm run format fixes it
-npm test               # vitest: unit, dom and browser projects
-npm run build          # tsdown: ESM + CJS + .d.ts
-npm run check:package  # publint, attw, scripts/check-package.mjs
+npm test               # vitest per package: unit, dom and browser projects
+npm run build          # tsdown per package: ESM + CJS + .d.ts
+npm run check:package  # per package: publint, attw, scripts/check-package.mjs, size-limit
 ```
 
-Run one test file with `npx vitest run <file>`. The `browser` layer needs `npx playwright install chromium`.
+Run one test file from its package: `npm exec -w flow-charter -- vitest run <file>`. The `browser` layer needs `npx playwright install chromium`.
 
 ## Architecture constraints
 
@@ -39,9 +41,9 @@ Run one test file with `npx vitest run <file>`. The `browser` layer needs `npx p
 - Pointer input goes through Pointer Events, not `mouse*` or `touch*` events, so touch editing can be added later.
 - Supported browsers: the last two versions of Chrome, Edge, Firefox and Safari on desktop; Safari iOS and Chrome
   Android for touch navigation only.
-- The public API is exactly what `src/index.ts` exports. Everything else is internal; do not export it to make a test
+- The public API of each package is exactly what its `src/index.ts` exports. Everything else is internal; do not export it to make a test
   easier.
-- `src/` never imports from `playground/` or `tests/`.
+- `packages/*/src/` never imports from `playground/` or `tests/`; `flow-charter` never imports `flow-charter-react`.
 - Runtime dependencies: MIT only, preferred to own code when one covers the need. Ask the owner before adding any,
   with the name, version, licence, bundle size and reason (ADR 0011).
 
@@ -64,9 +66,9 @@ Run one test file with `npx vitest run <file>`. The `browser` layer needs `npx p
   (`DiagramValidationError`). No empty `catch`, no `catch` that only rethrows.
 - Modules have no side effects on import (`sideEffects` in `package.json` lists only CSS). No globals and no
   module-level mutable state: every instance keeps its own state.
-- Code must run in Node and browsers without polyfills (target ES2022). No Node built-ins in `src/`.
-- Every export from `src/index.ts` has a JSDoc summary; add `@param` / `@returns` / `@throws` only when the name and
-  type do not say it. Changing an exported type is a public API change: update `src/index.ts`, the ADR if it changes a
+- Code must run in Node and browsers without polyfills (target ES2022). No Node built-ins in `packages/*/src/`.
+- Every export from a package's `src/index.ts` has a JSDoc summary; add `@param` / `@returns` / `@throws` only when the name and
+  type do not say it. Changing an exported type is a public API change: update the package's `src/index.ts`, the ADR if it changes a
   decision, and run `npm run build && npm run check:package`.
 
 ## Code style
@@ -77,7 +79,7 @@ Biome (`biome.json`) owns formatting and lint: run `npm run format` on changed f
   same folder. Order: external, blank line, project.
 - Module-level functions are `function` declarations; private helpers below the exported function that uses them.
   Nest an arrow `const` only when it needs a closure (factory members, callbacks).
-- One exported function per file, named after it. Generic helpers go to `src/utils/`. Types in `types.ts` next to
+- One exported function per file, named after it. Generic helpers go to the package's `src/utils/`. Types in `types.ts` next to
   the feature.
 - Prefer factory functions returning an interface over classes; a class only for a stateful object or an `Error`.
 - Guard clauses with early `return` / `throw`; a single-statement guard on one line without braces.
@@ -89,7 +91,8 @@ Biome (`biome.json`) owns formatting and lint: run `npm run format` on changed f
 
 ## Tests
 
-Layers are described in [docs/testing.md](docs/testing.md). Put a test in the cheapest layer that proves the behaviour:
+Layers are described in [docs/testing.md](docs/testing.md); each package has its own `tests/`.
+Put a test in the cheapest layer that proves the behaviour:
 
 - `tests/unit/` (Node): model, geometry, pure logic.
 - `tests/dom/` (jsdom): DOM/SVG structure and events. jsdom has no layout; never mock geometry there.

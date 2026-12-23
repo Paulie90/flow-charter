@@ -1,6 +1,6 @@
 # 0009. Package size limit
 
-- Status: accepted
+- Status: accepted; amended by [ADR 0012](0012-monorepo.md): one limit per package
 - Date: 2026-12-17
 
 ## Context

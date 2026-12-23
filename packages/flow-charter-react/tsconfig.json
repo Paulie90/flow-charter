@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "index": ["./src/index.ts"],
+      "flow-charter": ["../flow-charter/src/index.ts"],
+      "chart/*": ["../flow-charter/src/chart/*"],
+      "model/*": ["../flow-charter/src/model/*"],
+      "renderer/*": ["../flow-charter/src/renderer/*"],
+      "utils/*": ["../flow-charter/src/utils/*"]
+    }
+  },
+  "include": ["src", "tests"]
+}

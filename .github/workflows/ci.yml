@@ -57,10 +57,10 @@ jobs:
       - run: npm run check:package
 
       - name: Pack tarball
-        run: npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/pack"
+        run: npm pack --workspaces --ignore-scripts --pack-destination "$RUNNER_TEMP/pack"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: package-tarball
+          name: package-tarballs
           path: ${{ runner.temp }}/pack/*.tgz
           retention-days: 14

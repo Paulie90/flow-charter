@@ -11,14 +11,6 @@
     "declaration": true,
     "isolatedDeclarations": true,
     "skipLibCheck": true,
-    "noEmit": true,
-    "paths": {
-      "index": ["./src/index.ts"],
-      "chart/*": ["./src/chart/*"],
-      "model/*": ["./src/model/*"],
-      "renderer/*": ["./src/renderer/*"],
-      "utils/*": ["./src/utils/*"]
-    }
-  },
-  "include": ["src", "tests"]
+    "noEmit": true
+  }
 }
