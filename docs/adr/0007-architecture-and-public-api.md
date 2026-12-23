@@ -1,6 +1,9 @@
 # 0007. Architecture and public API
 
-- Status: accepted
+- Status: superseded by [0010](0010-architecture-and-public-api-0.1.md) (decisions
+  2, 2b, 4, 5, 9, 10 and the API sketch; 3 and 8 amended) and by
+  [0011](0011-runtime-dependencies.md) (no runtime dependencies); decisions 1, 6
+  and 7 stay
 - Date: 2026-12-15
 
 ## Context
