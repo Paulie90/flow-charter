@@ -1,6 +1,6 @@
 # 0006. Package validation before publishing
 
-- Status: accepted
+- Status: accepted; amended by [ADR 0012](0012-monorepo.md): `check:package` runs per package
 - Date: 2026-12-15
 
 ## Context

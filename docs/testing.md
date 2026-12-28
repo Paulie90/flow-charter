@@ -7,9 +7,9 @@ configured as three Vitest `projects` in `vitest.config.ts`.
 
 | Layer | Directory | Environment | Use for |
 | --- | --- | --- | --- |
-| `unit` | `tests/unit/` | Node, no DOM | Pure logic: graph model, layout algorithms, routing math. Anything that does not touch `document`. |
-| `dom` | `tests/dom/` | jsdom 31.3.0 | Code that creates or mutates DOM/SVG elements: renderer output, attributes, event wiring. |
-| `browser` | `tests/browser/` | Playwright Chromium, headless | Anything that needs real layout or rendering: `getBBox()`, text measurement, hit testing, pointer events. |
+| `unit` | `packages/*/tests/unit/` | Node, no DOM | Pure logic: graph model, layout algorithms, routing math. Anything that does not touch `document`. |
+| `dom` | `packages/flow-charter/tests/dom/` | jsdom 31.3.0 | Code that creates or mutates DOM/SVG elements: renderer output, attributes, event wiring. |
+| `browser` | `packages/flow-charter/tests/browser/` | Playwright Chromium, headless | Anything that needs real layout or rendering: `getBBox()`, text measurement, hit testing, pointer events. |
 
 Rule of thumb: write the test in the cheapest layer that can prove the behaviour.
 Test files are named `*.test.ts` and live in the directory of their layer.
@@ -48,20 +48,20 @@ npx playwright install chromium
 
 | Script | Command | Purpose |
 | --- | --- | --- |
-| `npm test` | `vitest run` | All three layers once. |
-| `npm run test:watch` | `vitest` | Watch mode. |
-| `npm run test:coverage` | `vitest run --coverage` | As `test`, with a v8 coverage report in `coverage/` (git-ignored). |
-| `npm run typecheck` | `tsc --noEmit` | Type-checks `src` and `tests`. |
+| `npm test` | `vitest run` per package | All layers of every package once. |
+| `npm run test:watch -w flow-charter` | `vitest` | Watch mode of one package. |
+| `npm run test:coverage` | `vitest run --coverage` per package | As `test`, with a v8 coverage report in `coverage/` (git-ignored). |
+| `npm run typecheck` | `tsc --noEmit` per package | Type-checks `src` and `tests`. |
 
-`prepublishOnly` runs `npm run typecheck && npm test && npm run build && npm run check:package`,
-so a publish cannot ship a broken package. The package is `private: true` until CHA-21.
+The packages are `private: true` until CHA-21, which also adds the publish guard (`prepublishOnly`).
+Monorepo layout: [ADR 0012](adr/0012-monorepo.md).
 
 ## Conventions
 
 - Import `describe`, `expect`, `test` explicitly from `vitest`; `globals` is off.
   This keeps `types` in `tsconfig.json` at its TypeScript 6 default (`[]`) and makes
   every test file self-describing.
-- Tests are inside the `tsconfig.json` `include`, so `npm run typecheck` checks them.
+- Tests are inside the package `tsconfig.json` `include`, so `npm run typecheck` checks them.
 - Dependency versions are pinned exactly (`vitest`, `vite`, `jsdom`,
   `@vitest/browser-playwright`, `@vitest/coverage-v8`, `playwright`), like
   TypeScript and tsdown. `vite` is a peer dependency of Vitest and is installed
