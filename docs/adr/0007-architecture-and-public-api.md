@@ -1,7 +1,21 @@
 # 0007. Architecture and public API
 
-- Status: accepted
+- Status: Superseded in part by [ADR 0010](0010-architecture-and-public-api-0.1.md) (2026-12-17)
 - Date: 2026-12-15
+
+## Superseded (ADR 0010)
+
+The 0.1 requirements ([docs/basic-analysis-0.1.md](../basic-analysis-0.1.md))
+replaced the model this ADR was written for.
+
+- Superseded by ADR 0010: decisions 2, 2b, 4, 5 and 9; the size part of
+  decision 3 (the size comes from the node type); the public
+  `validateDiagram` in decision 8; the performance target in decision 10; the
+  factory `createChart(container, options)` and the API sketch; the amendment
+  (CHA-24). The consequence "no runtime dependencies" is superseded by
+  ADR 0011.
+- Still valid: decisions 1 (SVG), 3 (no layout), 6 (styling), 7 (build), 8
+  (the core runs in Node) and the browsers of decision 10.
 
 ## Context
 

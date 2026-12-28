@@ -19,7 +19,7 @@
   },
   "overrides": [
     {
-      "includes": ["src/**"],
+      "includes": ["packages/*/src/**"],
       "linter": {
         "rules": {
           "style": {
@@ -29,7 +29,7 @@
                 "patterns": [
                   {
                     "group": ["**/playground/**", "../playground/*"],
-                    "message": "src/ must not import from playground/."
+                    "message": "packages/*/src/ must not import from playground/."
                   }
                 ]
               }
