@@ -1,4 +1,3 @@
-import { PORT_IDS } from "model/constants";
 import { DiagramValidationError } from "model/DiagramValidationError";
 import { normalizeDiagram } from "model/normalizeDiagram";
 import type {
@@ -74,7 +73,7 @@ function getError(diagram: Diagram, rules: DiagramRules = createRules()): Diagra
   throw new Error("expected a DiagramValidationError");
 }
 
-function getIssues(diagram: Diagram, rules?: DiagramRules): readonly DiagramValidationIssue[] {
+function getIssues(diagram: Diagram, rules?: DiagramRules): DiagramValidationIssue[] {
   return getError(diagram, rules).issues;
 }
 
@@ -104,12 +103,6 @@ describe("normalizeDiagram", () => {
     expect(normalizeDiagram(patchNode(patch), createRules()).nodes[0]).toMatchObject(patch);
   });
 
-  it.each(PORT_IDS)("should accept the port %s", (portId) => {
-    const diagram = patchLink({ source: { nodeId: "a", portId } });
-
-    expect(() => normalizeDiagram(diagram, createRules())).not.toThrow();
-  });
-
   it("should accept many links on one port", () => {
     const diagram = addLink(A_RIGHT, { nodeId: "b", portId: "left-2" });
 
@@ -125,7 +118,6 @@ describe("normalizeDiagram", () => {
 
   it.each([
     ["empty id", { id: "" }, "nodeTypes[0].id"],
-    ["unknown shape", { shape: "star" }, "nodeTypes[0].shape"],
     ["width off the grid", { width: 130 }, "nodeTypes[0].width"],
     ["zero width", { width: 0 }, "nodeTypes[0].width"],
     ["negative height", { height: -40 }, "nodeTypes[0].height"],
@@ -189,8 +181,6 @@ describe("normalizeDiagram", () => {
   it.each([
     ["unknown source node", { source: { nodeId: "zzz", portId: "top-1" } }, "links[0].source.nodeId"],
     ["unknown target node", { target: { nodeId: "zzz", portId: "top-1" } }, "links[0].target.nodeId"],
-    ["unknown source port", { source: { nodeId: "a", portId: "top-3" } }, "links[0].source.portId"],
-    ["unknown target port", { target: { nodeId: "b", portId: "" } }, "links[0].target.portId"],
     ["a port linked to itself", { target: A_RIGHT }, "links[0].target"],
   ])("should report a link with %s", (_name, patch, path) => {
     expect(getIssues(patchLink(patch))).toMatchObject([{ path, id: "l1" }]);

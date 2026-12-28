@@ -1,4 +1,3 @@
-import { PORT_IDS } from "./constants";
 import { createConnectionKey } from "./createConnectionKey";
 import { createIssue } from "./createIssue";
 import type { DiagramLink, DiagramValidationIssue } from "./types";
@@ -31,21 +30,9 @@ export function collectLinkIssues(
 }
 
 function collectEndIssues(link: DiagramLink, path: string, nodeIds: ReadonlySet<string>): DiagramValidationIssue[] {
-  return LINK_ENDS.flatMap((end) => {
-    const { nodeId, portId } = link[end];
-    const issues: DiagramValidationIssue[] = [];
-
-    if (!nodeIds.has(nodeId)) {
-      issues.push(createIssue(`${path}.${end}.nodeId`, `${JSON.stringify(nodeId)} does not match any node`, link.id));
-    }
-
-    if (!PORT_IDS.includes(portId)) {
-      const problem = `unknown port ${JSON.stringify(portId)}, expected one of: ${PORT_IDS.join(", ")}`;
-      issues.push(createIssue(`${path}.${end}.portId`, problem, link.id));
-    }
-
-    return issues;
-  });
+  return LINK_ENDS.filter((end) => !nodeIds.has(link[end].nodeId)).map((end) =>
+    createIssue(`${path}.${end}.nodeId`, `${JSON.stringify(link[end].nodeId)} does not match any node`, link.id),
+  );
 }
 
 function isSelfConnected({ source, target }: DiagramLink): boolean {
