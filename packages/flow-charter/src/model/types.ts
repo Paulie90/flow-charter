@@ -3,7 +3,7 @@ export interface Point {
   y: number;
 }
 
-export type NodeShape = "rect" | "rounded-rect" | "diamond" | "ellipse";
+export type NodeShape = "rect" | "rounded-rect" | "diamond";
 
 /** Supplied by the host when the chart is created; fixed for the life of the instance. */
 export interface NodeType {

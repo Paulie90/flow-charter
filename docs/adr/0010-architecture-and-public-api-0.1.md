@@ -1,6 +1,6 @@
 # 0010. Architecture and public API of 0.1
 
-- Status: accepted
+- Status: accepted; amended 2026-12-29 (CHA-15): decision 5, `NodeShape` in the API sketch, "Not verified"
 - Date: 2026-12-17
 - Supersedes: [0007](0007-architecture-and-public-api.md) in part
 
@@ -42,13 +42,18 @@ ADR 0007. Section numbers (§) refer to the requirements file.
 4. **No layout in the library.** The host supplies `x` and `y` of every Node;
    the size comes from its type and is a multiple of `gridSize`. No
    auto-layout and no layout dependency. [§1], [§4.1], [§4.2]
-5. **Links: cubic Bézier curves from Port to Port.** Each end leaves
-   perpendicular to the side of its Port (for a diamond or an ellipse, the side
-   of the bounding rectangle); the control point distance grows with the
-   distance of the ends, at least one grid cell. A Link between two Ports of
-   one Node follows the same rule and forms a loop. No routing. The geometry is
-   internal pure functions, not exported, so the control point rule can change
-   without breaking the API. [§7.2]
+5. **Links: cubic Bézier curves from Port to Port.** The shapes are `rect`,
+   `rounded-rect` and `diamond`; 0.1 has no ellipse. Each end leaves
+   perpendicular to the side named by its Port id (`top-…` upwards), for every
+   shape; a diamond has its Ports on the 4 vertices and the 4 edge midpoints.
+   Each control point is `max(gridSize, d / 2)` away from its end, `d` being
+   the Euclidean distance of the ends. An end without a Port (the cursor in a
+   preview) takes the side opposite to the Port at the other end. A Link
+   between two Ports of one Node follows the same rules: it forms a loop for
+   the same or adjacent sides and goes through the Node for opposite sides,
+   which 0.1 accepts. No routing. The geometry is internal pure functions, not
+   exported, so the control point rule can change without breaking the API.
+   [§4.3], [§7.2]
 6. **Grid, snapping and collisions are pure functions.** Snapping the top-left
    corner, the collision test (bounding rectangles grown by one grid cell) and
    the nearest free grid position (smallest Euclidean distance; on a tie the
@@ -108,7 +113,7 @@ export interface Point {
   x: number;
   y: number;
 }
-export type NodeShape = "rect" | "rounded-rect" | "diamond" | "ellipse";
+export type NodeShape = "rect" | "rounded-rect" | "diamond";
 export interface NodeType {
   id: string;
   label: string; // display name for the host's palette; not drawn
@@ -281,9 +286,9 @@ an unknown event name (`edge:click`), the removed `update` method, the
 
 ## Not verified
 
-Nothing of the sketch runs yet. The performance target (CHA-38), the control
-point rule (CHA-15) and text measurement in Firefox and Safari are checked by
-the tasks that implement them.
+Nothing of the sketch runs yet. The performance target (CHA-38) and text
+measurement in Firefox and Safari are checked by the tasks that implement
+them.
 
 ## Consequences
 
@@ -308,6 +313,7 @@ the tasks that implement them.
 [§4]: ../basic-analysis-0.1.md#4-model-danych
 [§4.1]: ../basic-analysis-0.1.md#41-typ-node
 [§4.2]: ../basic-analysis-0.1.md#42-node-typ-diagramnode
+[§4.3]: ../basic-analysis-0.1.md#43-port
 [§4.7]: ../basic-analysis-0.1.md#47-opcje-instancji
 [§4.8]: ../basic-analysis-0.1.md#48-walidacja-danych-wejściowych
 [§5]: ../basic-analysis-0.1.md#5-workspace

@@ -69,7 +69,7 @@ Host podaje listę typów przy tworzeniu instancji. Lista jest stała przez cał
 | --- | --- | --- | --- |
 | `id` | string | tak | Unikalne w liście typów. Wartość `DiagramNode.type` wskazuje na nie. |
 | `label` | string | tak | Nazwa wyświetlana typu, np. do palety hosta. Biblioteka jej nie rysuje. |
-| `shape` | `"rect" \| "rounded-rect" \| "diamond" \| "ellipse"` | tak | Kształt z wbudowanego zestawu. |
+| `shape` | `"rect" \| "rounded-rect" \| "diamond"` | tak | Kształt z wbudowanego zestawu. |
 | `width`, `height` | number | tak | Rozmiar Node'a w jednostkach Workspace. Większy od 0, wielokrotność `gridSize`. |
 | `className` | string | nie | Dodatkowa klasa CSS na każdym Node'ie tego typu. |
 
@@ -93,15 +93,26 @@ Host podaje listę typów przy tworzeniu instancji. Lista jest stała przez cał
 
 ### 4.3 Port
 
-- Każdy Node ma 8 Portów, po 2 na każdej stronie. Liczba i rozmieszczenie nie zależą od typu.
+- Każdy Node ma 8 Portów, po 2 na każdej stronie. Liczba i id Portów są stałe, a ich pozycje zależą od kształtu.
 - Id Portów:
   - `top-1`, `top-2` i `bottom-1`, `bottom-2` (od lewej),
   - `left-1`, `left-2` i `right-1`, `right-2` (od góry).
-- Pozycja na prostokącie: 1/3 i 2/3 długości boku.
-- Na rombie i owalu: punkt z 1/3 lub 2/3 boku prostokąta otaczającego, rzutowany prostopadle na obrys kształtu.
+- Strona Portu, a więc i kierunek, w którym wychodzi z niego Link, wynika z przedrostka id (`top` to w górę itd.),
+  dla każdego kształtu.
+- Pozycja na `rect` i `rounded-rect`: 1/3 i 2/3 długości boku.
+- Pozycja na `diamond`: 4 wierzchołki i 4 środki boków (tabela niżej).
 - Każdy Port jest jednocześnie wejściem i wyjściem. Liczba Linków na Porcie nie jest ograniczona.
 - Obszar trafienia ma promień ok. 8 px ekranu, niezależnie od zoomu.
 - Porty nie są elementami danych. Link wskazuje Port parą `nodeId` i `portId`.
+
+Porty rombu (`w`, `h`: rozmiar Node'a; punkty liczone od lewego górnego rogu):
+
+| Port | Punkt | Port | Punkt |
+| --- | --- | --- | --- |
+| `top-1` | `w/4, h/4` | `bottom-1` | `w/2, h` |
+| `top-2` | `w/2, 0` | `bottom-2` | `3w/4, 3h/4` |
+| `right-1` | `3w/4, h/4` | `left-1` | `0, h/2` |
+| `right-2` | `w, h/2` | `left-2` | `w/4, 3h/4` |
 
 ### 4.4 Link (typ `DiagramLink`)
 
@@ -227,11 +238,13 @@ Nie są błędem:
 ### 7.2 Link
 
 - Kształt to krzywa Béziera 3. stopnia od Portu źródłowego do docelowego.
-- Każdy koniec wychodzi prostopadle do boku, na którym leży jego Port. Dla rombu i owalu liczy się bok prostokąta
-  otaczającego.
-- Odległość punktów kontrolnych rośnie z odległością końców, minimum 1 oczko. Dokładną regułę ustala
-  implementacja.
-- Link między Portami tego samego Node'a liczy się tą samą regułą, więc tworzy pętlę.
+- Każdy koniec wychodzi prostopadle do strony z id swojego Portu (4.3), dla każdego kształtu.
+- Każdy punkt kontrolny leży od swojego końca o `max(1 oczko, d / 2)`, gdzie `d` to odległość euklidesowa końców.
+  Ta sama reguła obowiązuje dla wszystkich Linków.
+- Koniec bez Portu (kursor w podglądzie) działa jak Port po stronie przeciwnej do Portu na drugim końcu (dla
+  `right` jest to `left`).
+- Link między Portami tego samego Node'a liczy się tymi samymi regułami. Dla tej samej i sąsiednich stron tworzy
+  pętlę, a dla stron przeciwnych przechodzi przez Node.
 - Link nie omija Node'ów: brak routingu.
 - Strzałka jest na końcu docelowym i podąża za styczną krzywej. Można ją ukryć w CSS.
 - Nazwa jest na środku krzywej (t = 0,5), na tle zasłaniającym linię. Mieści się w jednej linii, ma maksymalną
@@ -441,7 +454,7 @@ wysyłają niczego. Host nie może traktować pozycji z `node:drag` jako stanu. 
 - **Definicja kolizji.** Node'y A i B kolidują, gdy ich prostokąty otaczające, powiększone o odstęp 1 oczka, na
   siebie nachodzą. Brak kolizji oznacza, że w osi X albo w osi Y odstęp między prostokątami wynosi co najmniej
   `gridSize`.
-- Kolizje liczą się po prostokącie otaczającym, także dla rombu i owalu.
+- Kolizje liczą się po prostokącie otaczającym, także dla rombu.
 - Przeciągany Node nie koliduje sam ze sobą.
 - **Przeciąganie** (8.2): blokuje je kolizja pozycji docelowej po przyciągnięciu do siatki.
 - **Node kolidujący od wczytania danych:** dopóki pozycja pod kursorem koliduje, Node stoi w miejscu startowym. Gdy
@@ -608,7 +621,7 @@ Nie ma eventów anulowania przeciągania ani odmowy veto.
 - Zaznaczanie wielu elementów, prostokąt zaznaczenia, przesuwanie grupy.
 - Wbudowana paleta typów.
 - Edycja dotykiem.
-- Własne kształty Node'ów (path SVG). Liczba i pozycje Portów zależne od typu.
+- Własne kształty Node'ów (path SVG). Liczba i pozycje Portów definiowane przez hosta.
 - Zmiana w trakcie działania: `gridSize`, limitów zoomu, typów.
 - Veto dla pan, zoom i `load()`.
 - Zmiana rozmiaru Node'a przez użytkownika.
