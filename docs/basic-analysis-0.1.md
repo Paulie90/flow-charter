@@ -158,7 +158,7 @@ interface Diagram {
 
 | Opcja | Domyślnie | Opis |
 | --- | --- | --- |
-| `container` | wymagane | Element HTML, w którym biblioteka rysuje Workspace. Rozmiar kontenera ustala host. Przy `createChart` musi być podłączony do dokumentu (pomiar tekstu przez `getBBox()`). |
+| `container` | wymagane | Element HTML, w którym biblioteka rysuje Workspace. Rozmiar kontenera ustala host. Przy `createChart` musi być podłączony do dokumentu (pomiar tekstu przez `getBBox()`). Może być wtedy ukryty (`display: none`): nazwy są mierzone po jego pokazaniu. |
 | `nodeTypes` | wymagane | Lista typów Node'ów (4.1). |
 | `diagram` | pusty diagram | Dane początkowe (4.6). |
 | `gridSize` | `20` | Krok siatki przyciągania w jednostkach Workspace. |
@@ -229,6 +229,8 @@ Nie są błędem:
 - Kształt pochodzi z typu.
 - Nazwa jest wyśrodkowana i mieści się w jednej linii. Za długą nazwę biblioteka ucina znakiem „…”, a pełną
   pokazuje w tooltipie (`<title>`).
+- Szerokość dostępna dla nazwy to szerokość kształtu na wysokości tekstu (w rombie mniejsza niż `width`) minus
+  margines z CSS.
 - Porty są widoczne:
   - na Node'ie pod kursorem,
   - na wszystkich Node'ach w trakcie tworzenia lub przepinania Linka.
@@ -249,6 +251,7 @@ Nie są błędem:
 - Strzałka jest na końcu docelowym i podąża za styczną krzywej. Można ją ukryć w CSS.
 - Nazwa jest na środku krzywej (t = 0,5), na tle zasłaniającym linię. Mieści się w jednej linii, ma maksymalną
   szerokość z CSS i ucięcie „…” z tooltipem.
+- Maksymalna szerokość dotyczy tekstu; tło jest od niego większe o margines z CSS.
 - Obszar trafienia to niewidoczna linia szerokości ok. 10 px ekranu.
 
 ### 7.3 Kolejność warstw (od dołu)
@@ -582,6 +585,9 @@ Nie ma eventów anulowania przeciągania ani odmowy veto.
   | Kontener | `--readonly`, `--panning`, `--linking`, `--dragging`, `--busy` |
 
 - Kursory (`grab`, `grabbing`, `crosshair` na Porcie, `not-allowed` przy odmowie) ustawia domyślny CSS.
+- Pomiar tekstu uwzględnia klasy typu, ale nie modyfikatory stanu, więc modyfikatory stanu nie mogą zmieniać fontu
+  nazwy.
+- Zmiana CSS w trakcie działania (np. motyw z innym fontem) nie wywołuje ponownego pomiaru tekstu.
 
 ## 14. Wrapper React
 

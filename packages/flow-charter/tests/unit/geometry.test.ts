@@ -1,4 +1,5 @@
 import { createLinkGeometry } from "geometry/createLinkGeometry";
+import { getLineWidth } from "geometry/getLineWidth";
 import { getOppositeSide } from "geometry/getOppositeSide";
 import { getPortPosition } from "geometry/getPortPosition";
 import { getPortSide } from "geometry/getPortSide";
@@ -85,6 +86,20 @@ describe("getPortPosition", () => {
     const positions = Object.fromEntries(PORT_IDS.map((portId) => [portId, getPortPosition(NODE, shape, portId)]));
 
     expect(positions).toEqual(expected);
+  });
+});
+
+describe("getLineWidth", () => {
+  it.each<[NodeShape, number]>([
+    ["rect", 120],
+    ["rounded-rect", 120],
+    ["diamond", 90],
+  ])("should return the width of a %s at the height of a line", (shape, expected) => {
+    expect(getLineWidth(NODE, shape, 15)).toBe(expected);
+  });
+
+  it("should return zero for a line taller than a diamond", () => {
+    expect(getLineWidth(NODE, "diamond", 80)).toBe(0);
   });
 });
 

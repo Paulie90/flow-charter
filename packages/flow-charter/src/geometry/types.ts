@@ -18,3 +18,8 @@ export interface LinkGeometry {
   /** Point of the curve at t = 0.5. */
   labelPosition: Point;
 }
+
+export interface Size {
+  width: number;
+  height: number;
+}

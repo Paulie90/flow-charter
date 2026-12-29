@@ -9,7 +9,7 @@ configured as three Vitest `projects` in `vitest.config.ts`.
 | --- | --- | --- | --- |
 | `unit` | `packages/*/tests/unit/` | Node, no DOM | Pure logic: graph model, layout algorithms, routing math. Anything that does not touch `document`. |
 | `dom` | `packages/flow-charter/tests/dom/` | jsdom 31.3.0 | Code that creates or mutates DOM/SVG elements: renderer output, attributes, event wiring. |
-| `browser` | `packages/flow-charter/tests/browser/` | Playwright Chromium, headless | Anything that needs real layout or rendering: `getBBox()`, text measurement, hit testing, pointer events. |
+| `browser` | `packages/flow-charter/tests/browser/` | Playwright Chromium (CI: also Firefox and WebKit), headless | Anything that needs real layout or rendering: `getBBox()`, text measurement, hit testing, pointer events. |
 
 Rule of thumb: write the test in the cheapest layer that can prove the behaviour.
 Test files are named `*.test.ts` and live in the directory of their layer.
@@ -24,15 +24,17 @@ browser.
 ### What jsdom cannot do
 
 jsdom parses and builds the DOM but **computes no layout**: `getBoundingClientRect()`
-returns zeros and `getBBox()` is not implemented. In the `dom` layer, either inject
-a text measurement function (CHA-17) or move the test to the `browser` layer. Do not
-mock geometry in jsdom to make a layout test pass.
+returns zeros and `getBBox()` is not implemented. In the `dom` layer, pass the
+`TextMeasurer` from `packages/flow-charter/tests/createFakeTextMeasurer.ts` instead of
+the real one, or move the test to the `browser` layer. Do not mock geometry in jsdom to
+make a layout test pass.
 
 ### Browser layer
 
-- Provider: `@vitest/browser-playwright` with Playwright's own Chromium (not the
-  system Chrome), so every machine and CI runs the same browser build.
-- Headless only. Firefox and WebKit are not configured yet.
+- Provider: `@vitest/browser-playwright` with Playwright's own browsers (not the
+  system Chrome), so every machine and CI runs the same browser builds.
+- Headless only. Locally the layer runs in Chromium; when `CI` is set, in Chromium,
+  Firefox and WebKit.
 - Install the browser once per machine (headless shell, Chromium and ffmpeg;
   about 720 MB in `~/.cache/ms-playwright`):
 
@@ -40,8 +42,9 @@ mock geometry in jsdom to make a layout test pass.
 npx playwright install chromium
 ```
 
-  CI also needs the system libraries, so it runs `npx playwright install --with-deps chromium`
-  (see `.github/workflows/ci.yml`). Do not use `--with-deps` locally; it calls `sudo`.
+  CI also needs the other two browsers and the system libraries, so it runs
+  `npx playwright install --with-deps chromium firefox webkit` (see `.github/workflows/ci.yml`).
+  Do not use `--with-deps` locally; it calls `sudo`.
 - Failing browser tests write screenshots to `.vitest/` (git-ignored).
 
 ## Scripts
@@ -89,6 +92,5 @@ The 0.1 target and the state of the measurements: [performance.md](performance.m
 
 ## Not covered yet
 
-- Firefox, WebKit and Safari.
-- Text measurement injection for the `dom` layer (CHA-17).
+- Real Safari (CI runs Playwright's WebKit).
 - Visual regression tests.

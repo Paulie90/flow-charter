@@ -1,6 +1,7 @@
 # 0010. Architecture and public API of 0.1
 
-- Status: accepted; amended 2026-12-29 (CHA-15): decision 5, `NodeShape` in the API sketch, "Not verified"
+- Status: accepted; amended 2026-12-29 (CHA-15): decision 5, `NodeShape` in the API sketch, "Not verified";
+  amended 2026-12-29 (CHA-17): decisions 9 and 10, "Not verified"
 - Date: 2026-12-17
 - Supersedes: [0007](0007-architecture-and-public-api.md) in part
 
@@ -80,7 +81,10 @@ ADR 0007. Section numbers (§) refer to the requirements file.
    the veto agrees; a cancelled gesture or a refused veto sends nothing.
    [§12]
 9. **Lifecycle.** The container must be attached to the document when
-   `createChart` runs, because text is measured with `getBBox()`. After
+   `createChart` runs, because text is measured with `getBBox()`. It may be
+   hidden (`display: none`) then: names are measured once it is shown. They
+   are also measured again when a font loads (`loadingdone` on
+   `document.fonts`). After
    `destroy()`, queued and later calls of data-changing methods reject with an
    `Error`, other methods except `destroy()` throw, and `destroy()` again does
    nothing. Instances on one page are independent: no global and no
@@ -88,7 +92,10 @@ ADR 0007. Section numbers (§) refer to the requirements file.
 10. **Styling: CSS only.** BEM classes with the `fc-` prefix and the state
     modifiers of §13, colours and sizes in `--fc-*` custom properties, a
     default light theme in `flow-charter/style.css`. No styling options and no
-    Link types in the API. [§13], [§16]
+    Link types in the API. Names are measured with the classes of the type and
+    without state modifiers, so a state modifier must not change the font of a
+    name. A CSS change at run time does not trigger a new measurement. [§13],
+    [§16]
 11. **Packages.** `flow-charter` (core) and `flow-charter-react` (React 18 and
     19 as a peer dependency, an uncontrolled component whose `ref` gives the
     `Chart` API). The React props follow §14 and are designed in CHA-37; the
@@ -286,9 +293,10 @@ an unknown event name (`edge:click`), the removed `update` method, the
 
 ## Not verified
 
-Nothing of the sketch runs yet. The performance target (CHA-38) and text
-measurement in Firefox and Safari are checked by the tasks that implement
-them.
+Nothing of the sketch runs yet. The performance target (CHA-38) is checked by
+the task that implements it. The text measurement tests (CHA-17) run in
+Chromium locally and also in Firefox and WebKit in CI; real Safari is not
+verified.
 
 ## Consequences
 

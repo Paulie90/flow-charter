@@ -1,1 +1,11 @@
-/* flow-charter styles. Rules are added with the renderer (CHA-16). */
+/* flow-charter styles. The other rules are added with the renderer (CHA-16). */
+
+/* Padding has no effect on SVG <text>; the library only reads it, and `max-width`, to size the names. */
+.fc-node__name {
+  padding-inline: var(--fc-node-name-padding, 8px);
+}
+
+.fc-link__name {
+  max-width: var(--fc-link-name-max-width, 160px);
+  padding: var(--fc-link-name-padding, 2px 4px);
+}

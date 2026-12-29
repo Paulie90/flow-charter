@@ -4,6 +4,11 @@ import { defineConfig } from "vitest/config";
 
 const src = (path: string) => fileURLToPath(new URL(`./src/${path}`, import.meta.url));
 
+// Firefox and WebKit run only in CI, so a developer machine needs just Chromium.
+const browsers: ("chromium" | "firefox" | "webkit")[] = process.env.CI
+  ? ["chromium", "firefox", "webkit"]
+  : ["chromium"];
+
 export default defineConfig({
   resolve: {
     alias: [
@@ -29,7 +34,7 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright(),
-            instances: [{ browser: "chromium" }],
+            instances: browsers.map((browser) => ({ browser })),
           },
         },
       },
