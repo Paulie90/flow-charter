@@ -207,6 +207,7 @@ Nie są błędem:
 - Kolor i rozmiar kropek ustawia CSS.
 - Gdy odstęp kropek na ekranie spada poniżej ok. 5 px, biblioteka rysuje co n-tą kropkę albo ukrywa siatkę
   (czytelność i wydajność).
+- Przyciąganie wybiera najbliższy punkt siatki; pozycja dokładnie w połowie oczka trafia na większą współrzędną.
 - Do siatki przyciągany jest lewy górny róg Node'a. Rozmiary typów są wielokrotnością oczka, więc wszystkie boki
   leżą na liniach siatki.
 
@@ -448,7 +449,7 @@ wysyłają niczego. Host nie może traktować pozycji z `node:drag` jako stanu. 
 - **API (`createNode`, `moveNode`):**
   - pozycja jest przyciągana do siatki;
   - jeśli koliduje, Node trafia na najbliższą wolną pozycję na siatce, czyli punkt o najmniejszej odległości
-    euklidesowej od żądanego; przy remisie wygrywa mniejsze `y`, potem mniejsze `x`;
+    euklidesowej od żądanego (pozycji przed przyciągnięciem); przy remisie wygrywa mniejsze `y`, potem mniejsze `x`;
   - wynik i event zawierają faktyczną pozycję.
 - Workspace jest nieskończony, więc wolna pozycja zawsze istnieje.
 - Linki nie biorą udziału w kolizjach.

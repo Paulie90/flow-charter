@@ -9,6 +9,7 @@ export default defineConfig({
     alias: [
       { find: /^index$/, replacement: src("index.ts") },
       { find: /^chart\//, replacement: `${src("chart")}/` },
+      { find: /^grid\//, replacement: `${src("grid")}/` },
       { find: /^model\//, replacement: `${src("model")}/` },
       { find: /^renderer\//, replacement: `${src("renderer")}/` },
       { find: /^utils\//, replacement: `${src("utils")}/` },
