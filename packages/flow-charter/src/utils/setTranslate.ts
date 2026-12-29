@@ -1,4 +1,7 @@
-import type { Point } from "model/types";
+interface Point {
+  x: number;
+  y: number;
+}
 
 /** Moves an SVG element to `x`, `y` with a `translate` transform. */
 export function setTranslate(element: SVGElement, { x, y }: Point): void {

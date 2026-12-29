@@ -8,7 +8,7 @@ if (!app) throw new Error("#app not found");
 
 for (const [name, exports] of Object.entries({ "flow-charter": flowCharter, "flow-charter-react": flowChartReact })) {
   const item = document.createElement("p");
-  item.textContent = `${name} exports: ${Object.keys(exports).join(", ")}`;
+  item.textContent = `${name} exports: ${Object.keys(exports).join(", ") || "none"}`;
   app.append(item);
 }
 

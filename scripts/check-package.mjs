@@ -16,38 +16,26 @@ const pkgName = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf
 const CHECKS = {
   "flow-charter": {
     dependencies: [],
-    esm: `const { createChart } = await import('${pkgName}');
-         if (typeof createChart !== 'function') process.exit(1);
+    esm: `await import('${pkgName}');
          if (!import.meta.resolve('${pkgName}/style.css').endsWith('dist/style.css')) process.exit(1);`,
-    cjs: `const { createChart } = require('${pkgName}');
-         if (typeof createChart !== 'function') process.exit(1);
+    cjs: `require('${pkgName}');
          if (!require.resolve('${pkgName}/style.css').endsWith('style.css')) process.exit(1);`,
-    ts: `import { createChart, type NodeType } from '${pkgName}';
+    // import only: calls to the public API come back with CHA-32
+    ts: `import * as flowCharter from '${pkgName}';
 
-const task: NodeType<{ done: boolean }> = {
-  render: (node) => {
-    const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    group.setAttribute('class', node.data?.done ? 'done' : 'todo');
-    return group;
-  },
-};
-
-export function mount(container: HTMLElement): () => void {
-  const chart = createChart(container, { nodeTypes: { task } });
-  return chart.on('node:move', ({ node, x, y }) => console.log(node.id, x + y));
-}
+export const loaded: object = flowCharter;
 `,
   },
   "flow-charter-react": {
     // flow-charter is not on the registry yet, so its tarball is installed together with this one
     dependencies: [path.join(repoRoot, "packages", "flow-charter")],
-    esm: `const { CREATE_CHART } = await import('${pkgName}');
-         if (typeof CREATE_CHART !== 'function') process.exit(1);`,
-    cjs: `const { CREATE_CHART } = require('${pkgName}');
-         if (typeof CREATE_CHART !== 'function') process.exit(1);`,
-    ts: `import { CREATE_CHART } from '${pkgName}';
+    esm: `const { CORE_MODULE } = await import('${pkgName}');
+         if (typeof CORE_MODULE !== 'object') process.exit(1);`,
+    cjs: `const { CORE_MODULE } = require('${pkgName}');
+         if (typeof CORE_MODULE !== 'object') process.exit(1);`,
+    ts: `import { CORE_MODULE } from '${pkgName}';
 
-export const create: typeof CREATE_CHART = CREATE_CHART;
+export const loaded: object = CORE_MODULE;
 `,
   },
 };
@@ -128,7 +116,6 @@ async function main() {
 
     const tsDir = path.join(tmp, "ts");
     install(tsDir, "module");
-    // a typed consumer proves the public types work
     const source = check.ts;
     writeProject(tsDir, { "esm.mts": source, "cjs.cts": source });
     run(
@@ -136,7 +123,7 @@ async function main() {
       [tsc, "--module", "nodenext", "--moduleResolution", "nodenext", "--strict", "--noEmit", "esm.mts", "cjs.cts"],
       tsDir,
     );
-    ok("TypeScript: a typed consumer compiles under nodenext for ESM and CJS");
+    ok("TypeScript: a consumer compiles under nodenext for ESM and CJS");
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
