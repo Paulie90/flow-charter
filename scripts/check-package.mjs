@@ -12,18 +12,40 @@ const tsc = path.join(repoRoot, "node_modules", "typescript", "bin", "tsc");
 const shell = process.platform === "win32"; // npm is a .cmd file on Windows
 const pkgName = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).name;
 
+// Without a DOM, `createChart` must still reject invalid input: it validates before it touches the document.
+const CREATE_INVALID_CHART = `try {
+           createChart({
+             container: null,
+             nodeTypes: [],
+             diagram: { version: 1, nodes: [{ id: 'a', type: 'task', x: 0, y: 0 }], links: [] },
+           });
+           process.exit(1);
+         } catch (error) {
+           if (!(error instanceof DiagramValidationError)) throw error;
+         }`;
+
 // Per package: dependencies to pack and install next to it, plus the consumer smoke snippets.
 const CHECKS = {
   "flow-charter": {
     dependencies: [],
-    esm: `await import('${pkgName}');
+    esm: `const { createChart, DiagramValidationError } = await import('${pkgName}');
+         ${CREATE_INVALID_CHART}
          if (!import.meta.resolve('${pkgName}/style.css').endsWith('dist/style.css')) process.exit(1);`,
-    cjs: `require('${pkgName}');
+    cjs: `const { createChart, DiagramValidationError } = require('${pkgName}');
+         ${CREATE_INVALID_CHART}
          if (!require.resolve('${pkgName}/style.css').endsWith('style.css')) process.exit(1);`,
-    // import only: calls to the public API come back with CHA-32
-    ts: `import * as flowCharter from '${pkgName}';
+    ts: `import { type Chart, createChart, type NodeType } from '${pkgName}';
 
-export const loaded: object = flowCharter;
+const nodeTypes: NodeType[] = [{ id: 'task', label: 'Task', shape: 'rect', width: 120, height: 60 }];
+
+export async function start(container: HTMLElement): Promise<Chart> {
+  const chart = createChart({ container, nodeTypes });
+
+  chart.on('node:drop', ({ node, previous }) => console.log(node.x - previous.x));
+  await chart.createNode({ type: 'task', x: 0, y: 0 });
+
+  return chart;
+}
 `,
   },
   "flow-charter-react": {

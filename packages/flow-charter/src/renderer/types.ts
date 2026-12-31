@@ -33,6 +33,8 @@ export interface RendererOptions {
 }
 
 export interface Renderer {
+  /** The `div.fc-chart` of the chart, for its state classes. */
+  root: HTMLDivElement;
   /** Draws a validated diagram in the next animation frame; of several calls in one frame the last one wins. */
   update(diagram: Diagram): void;
   /** Draws the pending diagram now. */

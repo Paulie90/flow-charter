@@ -85,7 +85,7 @@ Host podaje listę typów przy tworzeniu instancji. Lista jest stała przez cał
 | `type` | string | tak | Id typu z listy typów. |
 | `name` | string | nie | Nazwa wyświetlana. Domyślnie pusta, pusta jest dozwolona. |
 | `x`, `y` | number | tak | Lewy górny róg prostokąta otaczającego, w jednostkach Workspace. Ujemne wartości są dozwolone. |
-| `data` | unknown | nie | Dane hosta. Biblioteka ich nie interpretuje i zwraca je w stanie i eventach. Ustawiane tylko przy tworzeniu i przez `load()`. |
+| `data` | unknown | nie | Dane hosta. Biblioteka ich nie interpretuje ani nie kopiuje: zwraca tę samą referencję w stanie, eventach i wynikach. Ustawiane tylko przy tworzeniu i przez `load()`. |
 
 - Rozmiar wynika z typu i nie występuje w danych Node'a.
 - Pozycja wczytana z danych może być poza siatką. Node jest wtedy rysowany dokładnie tam. Pierwsze przesunięcie
@@ -359,9 +359,10 @@ wysyłają niczego. Host nie może traktować pozycji z `node:drag` jako stanu. 
 - Zaznaczony może być jeden element: Node albo Link.
 - Klik na element zaznacza go, a klik na puste tło odznacza.
 - Zaznaczony element ma klasę `--selected`. Każda zmiana wysyła event `selection:change`.
-- Usunięcie zaznaczonego elementu czyści zaznaczenie i wysyła `selection:change`.
+- Usunięcie zaznaczonego elementu czyści zaznaczenie i wysyła `selection:change` po eventach usunięcia. Payload
+  niesie zaznaczenie z chwili wysłania.
 - API: `getSelection()` zwraca `{ kind: "node" | "link", id }` albo `null` (jak `selection:change`),
-  `select(id | null)`.
+  `select(id | null)`. `select` z nieznanym id nic nie zmienia.
 - Zaznaczanie działa też w trybie read-only.
 - Brak zaznaczania wielu elementów i prostokąta zaznaczenia.
 
@@ -492,6 +493,9 @@ wysyłają niczego. Host nie może traktować pozycji z `node:drag` jako stanu. 
   | `beforeLinkRename` | zmiana nazwy Linka |
 
 - Veto nie obejmuje: pan, zoom, `load()`, zaznaczenia, kliknięć, eventów `node:drag`.
+- Wywołanie API, które niczego nie zmienia (`moveNode`, po którym Node zostaje na miejscu, `renameNode` i
+  `renameLink` z obecną nazwą, `reconnectLink` na obecne Porty), nie wywołuje veto ani eventu i kończy się sukcesem z
+  elementem.
 - Callback dostaje proponowany stan elementu po zmianie (np. Node z faktyczną pozycją po wyznaczeniu wolnego
   miejsca), poprzednie wartości i `source`. Zwraca `Promise<boolean>`. Wartość `boolean` bez Promise też jest
   akceptowana.
@@ -534,6 +538,11 @@ Instancję tworzy fabryka `createChart(options)`. Metody zmieniające dane są a
 
 - Błędne argumenty kończą się odrzuconym Promise z opisem błędu. Przykłady: nieistniejące id, nieznany typ,
   złamana reguła połączeń.
+- Zmiana wykonuje się zawsze asynchronicznie, także przy pustej kolejce: `getState()` zaraz po wywołaniu bez `await`
+  zwraca stan sprzed zmiany. Odrzucona zmiana nie zatrzymuje następnych.
+- Wywołanie, które niczego nie zmienia, zwraca element bez veto i bez eventu (rozdz. 10).
+- `load()` zostawia zaznaczenie, gdy nowy diagram ma element o tym samym id i rodzaju. Inaczej je czyści i po
+  `diagram:load` wysyła `selection:change`.
 - Id generuje `crypto.randomUUID()`. Ta funkcja działa tylko w bezpiecznym kontekście (HTTPS, localhost), więc
   potrzebny jest zapasowy generator.
 - Wywołanie API, które usuwa lub przesuwa element objęty trwającym gestem użytkownika, anuluje ten gest.
@@ -544,7 +553,11 @@ Instancję tworzy fabryka `createChart(options)`. Metody zmieniające dane są a
 ## 12. Eventy
 
 Każdy payload zawiera `source: "user" | "api"`. Zmiany zawierają kopię elementu po zmianie i poprzednie wartości;
-zmiana kopii przez hosta nie wpływa na stan. Eventy kliknięć zawierają oryginalny event DOM. Eventy zmian wychodzą dopiero po zgodzie veto.
+zmiana kopii przez hosta nie wpływa na stan. Pole `data` nie jest kopiowane (4.2). Eventy kliknięć zawierają
+oryginalny event DOM. Eventy zmian wychodzą dopiero po zgodzie veto.
+
+Wyjątek rzucony przez listener trafia do `reportError`. Pozostałe listenery i eventy idą dalej, a wywołanie API
+kończy się sukcesem.
 
 | Event | Kiedy | Źródła |
 | --- | --- | --- |

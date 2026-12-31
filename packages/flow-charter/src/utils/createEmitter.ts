@@ -3,6 +3,7 @@ export type Listener<Payload> = (payload: Payload) => void;
 export interface Emitter<Events extends object> {
   /** Adds a listener; the returned function removes it. */
   on<K extends keyof Events>(type: K, listener: Listener<Events[K]>): () => void;
+  /** Calls every listener; an exception of one goes to `reportError` and does not stop the others. */
   emit<K extends keyof Events>(type: K, payload: Events[K]): void;
   /** Removes every listener. */
   clear(): void;
@@ -27,7 +28,13 @@ export function createEmitter<Events extends object>(): Emitter<Events> {
 
   const emit = <K extends keyof Events>(type: K, payload: Events[K]): void => {
     // a copy, so a listener that unsubscribes during emit does not skip the next one
-    for (const listener of [...(listeners[type] ?? [])]) listener(payload);
+    for (const listener of [...(listeners[type] ?? [])]) {
+      try {
+        listener(payload);
+      } catch (error) {
+        reportError(error);
+      }
+    }
   };
 
   const clear = (): void => {

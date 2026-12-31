@@ -1,10 +1,14 @@
 import { createEmitter } from "utils/createEmitter";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 interface Events {
   ping: { count: number };
   pong: string;
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("createEmitter", () => {
   it("should call listeners of the emitted event with the payload", () => {
@@ -40,6 +44,23 @@ describe("createEmitter", () => {
     emitter.emit("pong", "x");
 
     expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it("should report the exception of a listener and call the next ones", () => {
+    const emitter = createEmitter<Events>();
+    const reportError = vi.fn();
+    const second = vi.fn();
+    const error = new Error("listener");
+    vi.stubGlobal("reportError", reportError);
+    emitter.on("pong", () => {
+      throw error;
+    });
+    emitter.on("pong", second);
+
+    emitter.emit("pong", "x");
+
+    expect(reportError).toHaveBeenCalledWith(error);
+    expect(second).toHaveBeenCalledWith("x");
   });
 
   it("should remove every listener on clear", () => {

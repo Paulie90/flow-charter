@@ -2,7 +2,8 @@
 
 - Status: accepted; amended 2026-12-29 (CHA-15): decision 5, `NodeShape` in the API sketch, "Not verified";
   amended 2026-12-29 (CHA-17): decisions 9 and 10, "Not verified";
-  amended 2026-12-31 (CHA-16): decisions 9 and 10, "Not verified"
+  amended 2026-12-31 (CHA-16): decisions 9 and 10, "Not verified";
+  amended 2026-12-31 (CHA-32): decisions 7 and 8, "Not verified"
 - Date: 2026-12-17
 - Supersedes: [0007](0007-architecture-and-public-api.md) in part
 
@@ -69,7 +70,10 @@ ADR 0007. Section numbers (§) refer to the requirements file.
    answer within `vetoTimeout` refuses the change: an API call rejects with
    `VetoError` (`action`: the method name, `id`: the element id), a UI change
    is undone without an event. Invalid arguments reject with an `Error`. Pan,
-   zoom, selection, clicks and `load()` have no veto. [§10], [§11]
+   zoom, selection, clicks and `load()` have no veto. A change is applied
+   asynchronously, also when the queue is empty. A call that changes nothing (a
+   move or rename to the current value, a reconnect to the current ports)
+   resolves with the element, without a veto and without an event. [§10], [§11]
 8. **State and events.** The instance owns the state: `getState()` returns a
    copy in the `Diagram` format, ready for `JSON.stringify`, and `load()`
    replaces it (no veto, queued, one `diagram:load`). One typed emitter per
@@ -79,8 +83,14 @@ ADR 0007. Section numbers (§) refer to the requirements file.
    change and, when it existed before, the previous copy (`previous`); click
    events carry the original `PointerEvent`. A `before*` callback gets the
    same payload as the event that follows it. Change events go out only after
-   the veto agrees; a cancelled gesture or a refused veto sends nothing.
-   [§12]
+   the veto agrees; a cancelled gesture or a refused veto sends nothing. `data`
+   is not copied: the state, the payloads and the results share the host's
+   reference. `load()` keeps the selection when the new diagram has an element
+   of the same id and kind, else it clears it. `selection:change` follows the
+   removal events and `diagram:load`, and carries the selection of that moment.
+   `select()` with an unknown id does nothing. An exception of a listener goes
+   to `reportError`; the other listeners and events still run and the call
+   succeeds. [§8.5], [§12]
 9. **Lifecycle.** The container must be attached to the document when
    `createChart` runs, because text is measured with `getBBox()`. It may be
    hidden (`display: none`) then: names are measured once it is shown. They
@@ -300,8 +310,10 @@ an unknown event name (`edge:click`), the removed `update` method, the
 
 ## Not verified
 
-Nothing of the sketch runs yet. The performance target (CHA-38) is checked by
-the task that implements it. The text measurement tests (CHA-17) run in
+Of the sketch, the veto (`before*`, `vetoTimeout`, `VetoError`, `VetoAction`;
+CHA-33), the viewport methods and events (CHA-18) and the gestures of the user
+(CHA-19, CHA-34, CHA-35, CHA-36) do not run yet. The performance target
+(CHA-38) is checked by the task that implements it. The text measurement tests (CHA-17) run in
 Chromium locally and also in Firefox and WebKit in CI; real Safari is not
 verified. The same holds for the hit testing of Links and Ports (CHA-16).
 
@@ -334,6 +346,7 @@ verified. The same holds for the hit testing of Links and Ports (CHA-16).
 [§5]: ../basic-analysis-0.1.md#5-workspace
 [§6]: ../basic-analysis-0.1.md#6-siatka
 [§7.2]: ../basic-analysis-0.1.md#72-link
+[§8.5]: ../basic-analysis-0.1.md#85-zaznaczanie
 [§8.12]: ../basic-analysis-0.1.md#812-dotyk
 [§9]: ../basic-analysis-0.1.md#9-kolizje-i-przyciąganie
 [§10]: ../basic-analysis-0.1.md#10-veto-callbacki-before

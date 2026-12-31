@@ -1,6 +1,7 @@
 # 0009. Package size limit
 
-- Status: accepted; amended by [ADR 0012](0012-monorepo.md): one limit per package
+- Status: accepted; amended by [ADR 0012](0012-monorepo.md): one limit per package;
+  amended 2026-12-31 (CHA-32): limit
 - Date: 2026-12-17
 
 ## Context
@@ -18,8 +19,10 @@ still only grow on purpose.
 - **What is measured:** `dist/index.js` with all dependencies, minified and
   brotlied (the preset's default). One entry in the `size-limit` field of
   `package.json`.
-- **Limit: 2.2 kB.** Measured 1.82 kB after CHA-24, plus about 20 %, rounded.
-  Raise it in the same pull request that adds the code, with the reason in the
+- **Limit: 7.2 kB.** Measured 6 kB (5999 B) after CHA-32, the first build with
+  the 0.1 public API (`createChart`, the renderer and the model; no runtime
+  dependencies), plus about 20 %, rounded. Before: 2.2 kB (1.82 kB after
+  CHA-24). Raise it in the same pull request that adds the code, with the reason in the
   description.
 - **`npm run check:package` runs `size-limit` last**, after the install test,
   on the existing `dist/` (it does not build). CI (CHA-14) runs it through

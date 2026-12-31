@@ -72,14 +72,15 @@ Monorepo layout: [ADR 0012](adr/0012-monorepo.md).
 
 ## Coverage
 
-Provider v8, `include: ['src/**/*.ts']`, **no thresholds** while `src/` has no public API.
-Add thresholds once the public API from CHA-32 exists.
+Provider v8, `include: ['src/**/*.ts']`. **No thresholds** are set yet.
 
 ## Current tests
 
-The helpers in `src/utils/` have tests in `unit` (`createEmitter`) and `dom`
-(`createSvgElement`, `setTranslate`). Three smoke tests document the difference
-between the layers; there is no public API to test before CHA-32:
+The public API is tested through `createChart`: its behaviour in `dom` (with the
+text measurer replaced by a `vi.mock`), real measurement in `browser`. The
+helpers in `src/utils/` have tests in `unit` (`createEmitter`, `createId`) and
+`dom` (`createSvgElement`, `setTranslate`). Three smoke tests document the
+difference between the layers:
 
 - `unit`: `document` is `undefined`.
 - `dom`: an SVG element can be created in the SVG namespace, and its

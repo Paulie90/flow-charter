@@ -1,12 +1,19 @@
 /// <reference types="vite/client" />
 import "flow-charter/style.css";
 import * as flowCharter from "flow-charter";
+import {
+  type Chart,
+  type ChartEvents,
+  createChart,
+  type Diagram,
+  type DiagramLink,
+  type DiagramNode,
+  type NodeType,
+  type PortId,
+} from "flow-charter";
 import * as flowChartReact from "flow-charter-react";
-import type { Diagram, DiagramLink, DiagramNode, NodeType, PortId } from "model/types";
-import { createRenderer } from "renderer/createRenderer";
-import type { Renderer } from "renderer/types";
 
-const NODE_TYPES: readonly NodeType[] = [
+const NODE_TYPES: NodeType[] = [
   { id: "start", label: "Start", shape: "rounded-rect", width: 120, height: 60 },
   { id: "task", label: "Task", shape: "rect", width: 160, height: 60 },
   { id: "decision", label: "Decision", shape: "diamond", width: 160, height: 100 },
@@ -63,6 +70,18 @@ const STATE_DIAGRAM: Diagram = {
   ],
   links: LINK_STATES.map((state) => createLink(`${state}-from`, "bottom-1", `${state}-to`, "top-2", state)),
 };
+const LOGGED_EVENTS: (keyof ChartEvents)[] = [
+  "node:add",
+  "node:remove",
+  "node:drop",
+  "node:rename",
+  "link:add",
+  "link:remove",
+  "link:reconnect",
+  "link:rename",
+  "selection:change",
+  "diagram:load",
+];
 
 const app = document.querySelector<HTMLElement>("#app");
 if (!app) throw new Error("#app not found");
@@ -78,14 +97,18 @@ styles.textContent = DEMO_STYLES;
 app.append(styles);
 
 const shapes = addDemo(app, "Shapes and links", SHAPES);
-addToggle(app, shapes.chart, "fc-chart--linking");
-addToggle(app, shapes.chart, "fc-chart--readonly");
+for (const event of LOGGED_EVENTS) shapes.chart.on(event, (payload) => console.log(event, payload));
+addButton(app, "Add a node on top of Start", () => {
+  void shapes.chart.createNode({ type: "task", name: "New", x: 40, y: 80 });
+});
+addToggle(app, "read-only", (checked) => shapes.chart.setReadOnly(checked));
+addToggle(app, "fc-chart--linking", (checked) => shapes.root.classList.toggle("fc-chart--linking", checked));
 const states = addDemo(app, "States (classes added by hand)", STATE_DIAGRAM);
-addStateClasses(states.chart);
+addStateClasses(states.root);
 
 import.meta.hot?.dispose(() => {
-  shapes.renderer.destroy();
-  states.renderer.destroy();
+  shapes.chart.destroy();
+  states.chart.destroy();
   app.replaceChildren();
 });
 import.meta.hot?.accept();
@@ -99,8 +122,8 @@ function createLink(from: string, fromPort: PortId, to: string, toPort: PortId, 
   };
 }
 
-/** Draws the diagram at once in a new chart under a heading. */
-function addDemo(parent: HTMLElement, title: string, diagram: Diagram): { chart: Element; renderer: Renderer } {
+/** Creates a chart under a heading; `root` is the element it draws in. */
+function addDemo(parent: HTMLElement, title: string, diagram: Diagram): { chart: Chart; root: Element } {
   const heading = document.createElement("h2");
   const container = document.createElement("div");
 
@@ -108,27 +131,33 @@ function addDemo(parent: HTMLElement, title: string, diagram: Diagram): { chart:
   container.className = "demo-chart";
   parent.append(heading, container);
 
-  const renderer = createRenderer({ container, nodeTypes: NODE_TYPES, gridSize: 20 });
-  renderer.update(diagram);
-  renderer.flush();
-
-  const chart = container.firstElementChild;
-  if (!chart) throw new Error("The renderer has added no element");
+  const chart = createChart({ container, nodeTypes: NODE_TYPES, diagram });
+  const root = container.firstElementChild;
+  if (!root) throw new Error("The chart has added no element");
 
   return {
     chart,
-    renderer,
+    root,
   };
 }
 
-function addToggle(parent: HTMLElement, chart: Element, className: string): void {
+// the controls are appended before the heading of the next demo
+function addButton(parent: HTMLElement, text: string, onClick: () => void): void {
+  const button = document.createElement("button");
+
+  button.type = "button";
+  button.textContent = text;
+  button.addEventListener("click", onClick);
+  parent.append(button);
+}
+
+function addToggle(parent: HTMLElement, text: string, onChange: (checked: boolean) => void): void {
   const label = document.createElement("label");
   const checkbox = document.createElement("input");
 
   checkbox.type = "checkbox";
-  checkbox.addEventListener("change", () => chart.classList.toggle(className, checkbox.checked));
-  label.append(checkbox, ` ${className} `);
-  // before the heading of the next demo
+  checkbox.addEventListener("change", () => onChange(checkbox.checked));
+  label.append(checkbox, ` ${text} `);
   parent.append(label);
 }
 

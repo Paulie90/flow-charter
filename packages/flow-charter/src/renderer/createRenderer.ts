@@ -1,6 +1,7 @@
 import { getPortEnd } from "geometry/getPortEnd";
 import type { LinkEnd } from "geometry/types";
 import type { Diagram, DiagramNode, NodeType, PortRef } from "model/types";
+import { getExisting } from "utils/getExisting";
 import { createLayers } from "./createLayers";
 import { createLinkView } from "./createLinkView";
 import { createNodeView } from "./createNodeView";
@@ -81,6 +82,7 @@ export function createRenderer(
   };
 
   return {
+    root: layers.root,
     update,
     flush,
     destroy,
@@ -126,12 +128,4 @@ function getEnd(
   const { width, height, shape } = getExisting(types, type);
 
   return getPortEnd({ x, y, width, height }, shape, portId);
-}
-
-/** For references that validation has checked. */
-function getExisting<Value>(map: ReadonlyMap<string, Value>, id: string): Value {
-  const value = map.get(id);
-  if (value === undefined) throw new Error(`Unknown id ${JSON.stringify(id)}`);
-
-  return value;
 }

@@ -1,8 +1,10 @@
+/** A point; in the diagram, in workspace units. */
 export interface Point {
   x: number;
   y: number;
 }
 
+/** The built-in shapes of a node. */
 export type NodeShape = "rect" | "rounded-rect" | "diamond";
 
 /** Supplied by the host when the chart is created; fixed for the life of the instance. */
@@ -38,6 +40,7 @@ export interface DiagramNode {
 /** Every node has these ports, whatever its type: `top` / `bottom` from the left, `left` / `right` from the top. */
 export type PortId = "top-1" | "top-2" | "right-1" | "right-2" | "bottom-1" | "bottom-2" | "left-1" | "left-2";
 
+/** A port of one node, as an end of a link. */
 export interface PortRef {
   nodeId: string;
   portId: PortId;
@@ -54,12 +57,14 @@ export interface DiagramLink {
   data?: unknown;
 }
 
+/** The part of the workspace that is shown. */
 export interface Viewport {
   /** Position of the workspace point (0, 0) in container pixels. */
   pan: Point;
   zoom: number;
 }
 
+/** The data of a chart, the format of its input and output. */
 export interface Diagram {
   /** Version of the data schema. */
   version: 1;
@@ -76,6 +81,7 @@ export interface DiagramRules {
   maxZoom: number;
 }
 
+/** One problem of the node types or the diagram. */
 export interface DiagramValidationIssue {
   /** Location of the problem, e.g. `nodeTypes[0].width`, `links[2].source.portId`. */
   path: string;
