@@ -1,6 +1,7 @@
 import { createLinkGeometry } from "geometry/createLinkGeometry";
 import { getLineWidth } from "geometry/getLineWidth";
 import { getOppositeSide } from "geometry/getOppositeSide";
+import { getPortEnd } from "geometry/getPortEnd";
 import { getPortPosition } from "geometry/getPortPosition";
 import { getPortSide } from "geometry/getPortSide";
 import type { LinkEnd, Side } from "geometry/types";
@@ -86,6 +87,17 @@ describe("getPortPosition", () => {
     const positions = Object.fromEntries(PORT_IDS.map((portId) => [portId, getPortPosition(NODE, shape, portId)]));
 
     expect(positions).toEqual(expected);
+  });
+});
+
+describe("getPortEnd", () => {
+  it.each<[NodeShape, PortId, LinkEnd]>([
+    ["rect", "right-2", { x: 220, y: 240, side: "right" }],
+    ["rounded-rect", "bottom-1", { x: 140, y: 260, side: "bottom" }],
+    ["diamond", "top-1", { x: 130, y: 215, side: "top" }],
+    ["diamond", "left-2", { x: 130, y: 245, side: "left" }],
+  ])("should return the place and the side of a port of a %s, %s", (shape, portId, expected) => {
+    expect(getPortEnd(NODE, shape, portId)).toEqual(expected);
   });
 });
 

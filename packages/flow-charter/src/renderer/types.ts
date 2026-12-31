@@ -1,4 +1,5 @@
-import type { Size } from "geometry/types";
+import type { LinkEnd, Size } from "geometry/types";
+import type { Diagram, DiagramLink, NodeType } from "model/types";
 
 /** Classes that select the font and the limits, e.g. `fc-node fc-node--decision` and `fc-node__name`. */
 export interface TextStyle {
@@ -22,4 +23,46 @@ export interface TextMeasurer {
 export interface LinkName {
   text: string;
   background: Size;
+}
+
+export interface RendererOptions {
+  /** Attached to the document; the renderer draws in an element of its own inside it. */
+  container: HTMLElement;
+  nodeTypes: readonly NodeType[];
+  gridSize: number;
+}
+
+export interface Renderer {
+  /** Draws a validated diagram in the next animation frame; of several calls in one frame the last one wins. */
+  update(diagram: Diagram): void;
+  /** Draws the pending diagram now. */
+  flush(): void;
+  destroy(): void;
+}
+
+/** The elements of the chart that the renderer writes to. */
+export interface Layers {
+  root: HTMLDivElement;
+  svg: SVGSVGElement;
+  nodes: SVGGElement;
+  links: SVGGElement;
+  ports: SVGGElement;
+}
+
+/** One element of a layer. It writes only what differs from what it has drawn. */
+export interface View<Item> {
+  element: SVGGElement;
+  update(item: Item): void;
+}
+
+/** The name is cut to fit, so it is fitted again when the measurements change. */
+export interface NamedView<Item> extends View<Item> {
+  fitName(): void;
+}
+
+/** A link with the current places of its two ports. */
+export interface LinkItem {
+  link: DiagramLink;
+  source: LinkEnd;
+  target: LinkEnd;
 }

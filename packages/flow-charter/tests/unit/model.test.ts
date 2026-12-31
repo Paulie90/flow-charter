@@ -129,6 +129,15 @@ describe("normalizeDiagram", () => {
     expect(issues.map((issue) => issue.path)).toEqual([path]);
   });
 
+  it.each(["two words", "tab\there", "selected", "dragging", "blocked", "overlap", "pending", "editing"])(
+    "should report a node type with the id %j",
+    (id) => {
+      const issues = getIssues({ version: 1, nodes: [], links: [] }, createRules({ id }));
+
+      expect(issues).toMatchObject([{ path: "nodeTypes[0].id", id }]);
+    },
+  );
+
   it("should report a duplicate node type id", () => {
     const issues = getIssues({ version: 1, nodes: [], links: [] }, createRules({ id: "decision" }));
 

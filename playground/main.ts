@@ -2,6 +2,67 @@
 import "flow-charter/style.css";
 import * as flowCharter from "flow-charter";
 import * as flowChartReact from "flow-charter-react";
+import type { Diagram, DiagramLink, DiagramNode, NodeType, PortId } from "model/types";
+import { createRenderer } from "renderer/createRenderer";
+import type { Renderer } from "renderer/types";
+
+const NODE_TYPES: readonly NodeType[] = [
+  { id: "start", label: "Start", shape: "rounded-rect", width: 120, height: 60 },
+  { id: "task", label: "Task", shape: "rect", width: 160, height: 60 },
+  { id: "decision", label: "Decision", shape: "diamond", width: 160, height: 100 },
+  { id: "service", label: "Service", shape: "rounded-rect", width: 160, height: 80, className: "demo-service" },
+];
+const DEMO_STYLES = `
+  .demo-chart { height: 480px; border: 1px solid #cbd5e1; }
+  .demo-service { --fc-node-fill: #ecfdf5; --fc-node-stroke: #059669; --fc-node-radius: 30px; --fc-text-color: #065f46; }
+`;
+const SHAPES: Diagram = {
+  version: 1,
+  nodes: [
+    { id: "start", type: "start", name: "Start", x: 40, y: 80 },
+    { id: "check", type: "task", name: "Check the order", x: 240, y: 80 },
+    { id: "stock", type: "decision", name: "In stock?", x: 480, y: 60 },
+    { id: "reserve", type: "service", name: "Reserve the items in the remote warehouse", x: 480, y: 280 },
+    { id: "notify", type: "task", name: "Notify", x: 200, y: 280 },
+  ],
+  links: [
+    createLink("start", "right-1", "check", "left-1", "begin"),
+    createLink("check", "right-1", "stock", "left-1"),
+    createLink("stock", "bottom-1", "reserve", "top-2", "The customer asked for an express delivery"),
+    createLink("reserve", "left-1", "notify", "right-1", "done"),
+    // a loop: two ports of adjacent sides; a name would cover a loop this small
+    createLink("reserve", "right-2", "reserve", "bottom-2"),
+    // opposite sides: the link goes through the node
+    createLink("notify", "top-1", "notify", "bottom-2"),
+  ],
+};
+const STATES = ["normal", "selected", "dragging", "blocked", "overlap", "pending", "editing"] as const;
+const LINK_STATES = ["normal", "selected", "pending", "reconnecting", "editing"] as const;
+const PORT_STATES: readonly [PortId, string][] = [
+  ["top-1", "active"],
+  ["top-2", "allowed"],
+  ["right-1", "denied"],
+  ["right-2", "pending"],
+];
+const STATE_NODES: DiagramNode[] = STATES.map((state, index) => ({
+  id: state,
+  type: "task",
+  name: state,
+  x: 40 + (index % 4) * 200,
+  y: 40 + Math.floor(index / 4) * 100,
+}));
+const STATE_DIAGRAM: Diagram = {
+  version: 1,
+  nodes: [
+    ...STATE_NODES,
+    { id: "ports", type: "decision", name: "ports", x: 640, y: 120 },
+    ...LINK_STATES.flatMap((state, index): DiagramNode[] => [
+      { id: `${state}-from`, type: "start", x: 40 + index * 160, y: 260 },
+      { id: `${state}-to`, type: "start", x: 40 + index * 160, y: 380 },
+    ]),
+  ],
+  links: LINK_STATES.map((state) => createLink(`${state}-from`, "bottom-1", `${state}-to`, "top-2", state)),
+};
 
 const app = document.querySelector<HTMLElement>("#app");
 if (!app) throw new Error("#app not found");
@@ -12,5 +73,78 @@ for (const [name, exports] of Object.entries({ "flow-charter": flowCharter, "flo
   app.append(item);
 }
 
-import.meta.hot?.dispose(() => app.replaceChildren());
+const styles = document.createElement("style");
+styles.textContent = DEMO_STYLES;
+app.append(styles);
+
+const shapes = addDemo(app, "Shapes and links", SHAPES);
+addToggle(app, shapes.chart, "fc-chart--linking");
+addToggle(app, shapes.chart, "fc-chart--readonly");
+const states = addDemo(app, "States (classes added by hand)", STATE_DIAGRAM);
+addStateClasses(states.chart);
+
+import.meta.hot?.dispose(() => {
+  shapes.renderer.destroy();
+  states.renderer.destroy();
+  app.replaceChildren();
+});
 import.meta.hot?.accept();
+
+function createLink(from: string, fromPort: PortId, to: string, toPort: PortId, name = ""): DiagramLink {
+  return {
+    id: `${from}.${fromPort}-${to}.${toPort}`,
+    source: { nodeId: from, portId: fromPort },
+    target: { nodeId: to, portId: toPort },
+    name,
+  };
+}
+
+/** Draws the diagram at once in a new chart under a heading. */
+function addDemo(parent: HTMLElement, title: string, diagram: Diagram): { chart: Element; renderer: Renderer } {
+  const heading = document.createElement("h2");
+  const container = document.createElement("div");
+
+  heading.textContent = title;
+  container.className = "demo-chart";
+  parent.append(heading, container);
+
+  const renderer = createRenderer({ container, nodeTypes: NODE_TYPES, gridSize: 20 });
+  renderer.update(diagram);
+  renderer.flush();
+
+  const chart = container.firstElementChild;
+  if (!chart) throw new Error("The renderer has added no element");
+
+  return {
+    chart,
+    renderer,
+  };
+}
+
+function addToggle(parent: HTMLElement, chart: Element, className: string): void {
+  const label = document.createElement("label");
+  const checkbox = document.createElement("input");
+
+  checkbox.type = "checkbox";
+  checkbox.addEventListener("change", () => chart.classList.toggle(className, checkbox.checked));
+  label.append(checkbox, ` ${className} `);
+  // before the heading of the next demo
+  parent.append(label);
+}
+
+function addStateClasses(chart: Element): void {
+  for (const state of STATES) {
+    chart.querySelector(`.fc-chart__nodes [data-node-id="${state}"]`)?.classList.add(`fc-node--${state}`);
+  }
+
+  for (const state of LINK_STATES) {
+    chart.querySelector(`.fc-chart__links [data-link-id^="${state}-from"]`)?.classList.add(`fc-link--${state}`);
+  }
+
+  const ports = chart.querySelector('.fc-chart__ports [data-node-id="ports"]');
+  ports?.classList.add("fc-ports--hover");
+
+  for (const [portId, state] of PORT_STATES) {
+    ports?.querySelector(`[data-port-id="${portId}"]`)?.classList.add(`fc-port--${state}`);
+  }
+}

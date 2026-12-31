@@ -1,4 +1,33 @@
-/* flow-charter styles. The other rules are added with the renderer (CHA-16). */
+/*
+ * The default light theme of flow-charter. Override a `--fc-*` custom property on any ancestor or on a node type
+ * class; the defaults are at the places of use, so nothing has to be reset first.
+ */
+
+.fc-chart {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--fc-background, #ffffff);
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.fc-chart__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The state modifiers must not change the font of a name: names are measured without them. */
+.fc-node__name,
+.fc-link__name {
+  fill: var(--fc-text-color, #0f172a);
+  font-family: var(--fc-font-family, system-ui, sans-serif);
+  font-size: var(--fc-font-size, 14px);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
 
 /* Padding has no effect on SVG <text>; the library only reads it, and `max-width`, to size the names. */
 .fc-node__name {
@@ -8,4 +37,187 @@
 .fc-link__name {
   max-width: var(--fc-link-name-max-width, 160px);
   padding: var(--fc-link-name-padding, 2px 4px);
+}
+
+/* Node */
+
+.fc-node__shape {
+  fill: var(--fc-node-fill, #ffffff);
+  stroke: var(--fc-node-stroke, #64748b);
+  stroke-width: var(--fc-node-stroke-width, 1.5px);
+  /* only rounded-rect shapes set the limit, so the corners of a rect stay square */
+  rx: min(var(--fc-node-radius, 8px), var(--fc-node-max-radius, 0px));
+}
+
+/* Link */
+
+.fc-link__path,
+.fc-link__hit {
+  fill: none;
+}
+
+.fc-link__path {
+  stroke: var(--fc-link-color, #64748b);
+  stroke-width: var(--fc-link-width, 1.5px);
+  pointer-events: none;
+}
+
+.fc-link__arrow {
+  fill: var(--fc-link-color, #64748b);
+}
+
+.fc-link__name-background {
+  fill: var(--fc-link-name-background, var(--fc-background, #ffffff));
+}
+
+/* Port: the dot and the hit areas keep their size on the screen at every zoom. */
+
+.fc-ports {
+  visibility: hidden;
+}
+
+.fc-ports--hover,
+.fc-chart--linking .fc-ports {
+  visibility: visible;
+}
+
+.fc-chart--readonly .fc-ports {
+  visibility: hidden;
+}
+
+.fc-port__dot {
+  stroke: var(--fc-port-color, #2563eb);
+  stroke-width: var(--fc-port-size, 8px);
+  pointer-events: none;
+}
+
+.fc-port__dot,
+.fc-port__hit {
+  stroke-linecap: round;
+}
+
+/* Hit areas */
+
+.fc-link__hit,
+.fc-port__hit {
+  stroke: transparent;
+  /* not `stroke`, which also hits a hidden element */
+  pointer-events: visibleStroke;
+}
+
+.fc-port__dot,
+.fc-port__hit,
+.fc-link__hit {
+  vector-effect: non-scaling-stroke;
+}
+
+.fc-link__hit {
+  stroke-width: 10px;
+}
+
+.fc-port__hit {
+  stroke-width: 16px;
+}
+
+/* Cursors */
+
+.fc-node {
+  cursor: grab;
+}
+
+:where(.fc-chart--readonly) .fc-node {
+  cursor: default;
+}
+
+.fc-port {
+  cursor: crosshair;
+}
+
+.fc-node--dragging {
+  cursor: grabbing;
+}
+
+/* A running gesture or veto sets the cursor over nodes and ports too. */
+.fc-chart--busy,
+.fc-chart--busy :is(.fc-node, .fc-port) {
+  cursor: progress;
+}
+
+.fc-chart--linking,
+.fc-chart--linking :is(.fc-node, .fc-port) {
+  cursor: crosshair;
+}
+
+.fc-chart--panning,
+.fc-chart--panning :is(.fc-node, .fc-port),
+.fc-chart--dragging,
+.fc-chart--dragging :is(.fc-node, .fc-port) {
+  cursor: grabbing;
+}
+
+.fc-chart .fc-node--blocked,
+.fc-chart .fc-port--denied {
+  cursor: not-allowed;
+}
+
+/* Node states: the later rule wins. */
+
+.fc-node--selected .fc-node__shape {
+  stroke: var(--fc-selected-color, #2563eb);
+}
+
+.fc-node--overlap .fc-node__shape {
+  stroke: var(--fc-warning-color, #d97706);
+  stroke-dasharray: 6 4;
+}
+
+.fc-node--blocked .fc-node__shape {
+  stroke: var(--fc-denied-color, #dc2626);
+}
+
+.fc-node--pending {
+  opacity: 0.5;
+}
+
+.fc-node--editing .fc-node__name {
+  visibility: hidden;
+}
+
+/* Port states */
+
+/* the selected colour is the colour of a port by default, so the source port is also larger */
+.fc-port--active .fc-port__dot {
+  stroke: var(--fc-selected-color, #2563eb);
+  stroke-width: calc(var(--fc-port-size, 8px) + 4px);
+}
+
+.fc-port--allowed .fc-port__dot {
+  stroke: var(--fc-allowed-color, #16a34a);
+}
+
+.fc-port--denied .fc-port__dot {
+  stroke: var(--fc-denied-color, #dc2626);
+}
+
+.fc-port--pending .fc-port__dot {
+  stroke: var(--fc-warning-color, #d97706);
+}
+
+/* Link states */
+
+.fc-link--selected .fc-link__path {
+  stroke: var(--fc-selected-color, #2563eb);
+}
+
+.fc-link--selected .fc-link__arrow {
+  fill: var(--fc-selected-color, #2563eb);
+}
+
+.fc-link--pending,
+.fc-link--reconnecting {
+  opacity: 0.5;
+}
+
+.fc-link--editing .fc-link__label {
+  visibility: hidden;
 }

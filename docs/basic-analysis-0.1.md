@@ -67,7 +67,7 @@ Host podaje listę typów przy tworzeniu instancji. Lista jest stała przez cał
 
 | Pole | Typ | Wymagane | Opis |
 | --- | --- | --- | --- |
-| `id` | string | tak | Unikalne w liście typów. Wartość `DiagramNode.type` wskazuje na nie. |
+| `id` | string | tak | Unikalne w liście typów, bez białych znaków i różne od nazw stanów Node'a (rozdz. 13). Wartość `DiagramNode.type` wskazuje na nie. |
 | `label` | string | tak | Nazwa wyświetlana typu, np. do palety hosta. Biblioteka jej nie rysuje. |
 | `shape` | `"rect" \| "rounded-rect" \| "diamond"` | tak | Kształt z wbudowanego zestawu. |
 | `width`, `height` | number | tak | Rozmiar Node'a w jednostkach Workspace. Większy od 0, wielokrotność `gridSize`. |
@@ -103,6 +103,7 @@ Host podaje listę typów przy tworzeniu instancji. Lista jest stała przez cał
 - Pozycja na `diamond`: 4 wierzchołki i 4 środki boków (tabela niżej).
 - Każdy Port jest jednocześnie wejściem i wyjściem. Liczba Linków na Porcie nie jest ograniczona.
 - Obszar trafienia ma promień ok. 8 px ekranu, niezależnie od zoomu.
+- Kropka Portu ma stały rozmiar na ekranie, niezależnie od zoomu.
 - Porty nie są elementami danych. Link wskazuje Port parą `nodeId` i `portId`.
 
 Porty rombu (`w`, `h`: rozmiar Node'a; punkty liczone od lewego górnego rogu):
@@ -180,6 +181,8 @@ Błędy:
 
 - typy:
   - zdublowane id,
+  - id z białym znakiem albo równe nazwie stanu Node'a (`selected`, `dragging`, `blocked`, `overlap`, `pending`,
+    `editing`),
   - `width` / `height` nie są dodatnią wielokrotnością `gridSize`;
 - id:
   - puste,
@@ -235,6 +238,8 @@ Nie są błędem:
   - na Node'ie pod kursorem,
   - na wszystkich Node'ach w trakcie tworzenia lub przepinania Linka.
 
+  Kursor na Linku leżącym nad Node'em nie pokazuje jego Portów.
+
   W trybie read-only Porty są ukryte. Domyślną widoczność można zmienić w CSS.
 
 ### 7.2 Link
@@ -248,6 +253,7 @@ Nie są błędem:
 - Link między Portami tego samego Node'a liczy się tymi samymi regułami. Dla tej samej i sąsiednich stron tworzy
   pętlę, a dla stron przeciwnych przechodzi przez Node.
 - Link nie omija Node'ów: brak routingu.
+- Link późniejszy w danych leży nad wcześniejszym, także nad jego nazwą.
 - Strzałka jest na końcu docelowym i podąża za styczną krzywej. Można ją ukryć w CSS.
 - Nazwa jest na środku krzywej (t = 0,5), na tle zasłaniającym linię. Mieści się w jednej linii, ma maksymalną
   szerokość z CSS i ucięcie „…” z tooltipem.
@@ -570,9 +576,9 @@ Nie ma eventów anulowania przeciągania ani odmowy veto.
   są w zmiennych CSS (custom properties) `--fc-…`.
 - Domyślny CSS ma tylko motyw jasny. Inne motywy (np. ciemny) host robi, nadpisując zmienne CSS.
 - Elementy z klasą:
-  - kontener, `svg`, warstwa siatki;
+  - kontener (własny element biblioteki `fc-chart` wewnątrz elementu z opcji `container`), `svg`, warstwa siatki;
   - Node: kształt, nazwa;
-  - Port;
+  - Port i grupa Portów Node'a (`fc-ports`);
   - Link: ścieżka, obszar trafienia, strzałka, tło nazwy, nazwa;
   - uchwyty końców Linka, podgląd Linka, edytor nazwy.
 - Modyfikatory stanu:

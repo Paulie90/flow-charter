@@ -1,7 +1,8 @@
 # 0010. Architecture and public API of 0.1
 
 - Status: accepted; amended 2026-12-29 (CHA-15): decision 5, `NodeShape` in the API sketch, "Not verified";
-  amended 2026-12-29 (CHA-17): decisions 9 and 10, "Not verified"
+  amended 2026-12-29 (CHA-17): decisions 9 and 10, "Not verified";
+  amended 2026-12-31 (CHA-16): decisions 9 and 10, "Not verified"
 - Date: 2026-12-17
 - Supersedes: [0007](0007-architecture-and-public-api.md) in part
 
@@ -84,7 +85,8 @@ ADR 0007. Section numbers (§) refer to the requirements file.
    `createChart` runs, because text is measured with `getBBox()`. It may be
    hidden (`display: none`) then: names are measured once it is shown. They
    are also measured again when a font loads (`loadingdone` on
-   `document.fonts`). After
+   `document.fonts`). `destroy()` removes the element the library added to the
+   container (decision 10) and leaves the rest of the container as it was. After
    `destroy()`, queued and later calls of data-changing methods reject with an
    `Error`, other methods except `destroy()` throw, and `destroy()` again does
    nothing. Instances on one page are independent: no global and no
@@ -94,8 +96,13 @@ ADR 0007. Section numbers (§) refer to the requirements file.
     default light theme in `flow-charter/style.css`. No styling options and no
     Link types in the API. Names are measured with the classes of the type and
     without state modifiers, so a state modifier must not change the font of a
-    name. A CSS change at run time does not trigger a new measurement. [§13],
-    [§16]
+    name. A CSS change at run time does not trigger a new measurement. The
+    library draws in its own `div.fc-chart` inside the host's container, and
+    the container modifiers are set on it, never on the host's element. The
+    arrow of a Link is a `<path>` in its group, not a shared `<marker>`, so the
+    state classes of the Link style it. Hit areas and the Port dot keep their
+    size on the screen through `vector-effect: non-scaling-stroke`, without
+    work in JavaScript at every zoom. [§13], [§16]
 11. **Packages.** `flow-charter` (core) and `flow-charter-react` (React 18 and
     19 as a peer dependency, an uncontrolled component whose `ref` gives the
     `Chart` API). The React props follow §14 and are designed in CHA-37; the
@@ -296,7 +303,7 @@ an unknown event name (`edge:click`), the removed `update` method, the
 Nothing of the sketch runs yet. The performance target (CHA-38) is checked by
 the task that implements it. The text measurement tests (CHA-17) run in
 Chromium locally and also in Firefox and WebKit in CI; real Safari is not
-verified.
+verified. The same holds for the hit testing of Links and Ports (CHA-16).
 
 ## Consequences
 
