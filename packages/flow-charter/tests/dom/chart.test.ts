@@ -10,8 +10,13 @@ import {
   DiagramValidationError,
   type NewLink,
   type NewNode,
+  type NodeChange,
+  type NodeRemoval,
   type NodeType,
+  type NodeUpdate,
   type PortRef,
+  type VetoAction,
+  VetoError,
 } from "flow-charter";
 import { createTextMeasurer } from "renderer/createTextMeasurer";
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
@@ -126,13 +131,19 @@ function getIds(items: { id: string }[]): string[] {
   return items.map(({ id }) => id);
 }
 
-/** Starts a gesture in the newest chart and returns its `cancel`. */
-function startGesture(...ids: string[]): Mock<() => void> {
-  const cancel = vi.fn<() => void>();
+/** The gesture slot of the newest chart. */
+function getSlot(): GestureSlot {
   const slot = slots.at(-1);
   if (!slot) throw new Error("No chart");
 
-  slot.start({ ids, cancel });
+  return slot;
+}
+
+/** Starts a gesture in the newest chart and returns its `cancel`. */
+function startGesture(...ids: string[]): Mock<() => void> {
+  const cancel = vi.fn<() => void>();
+
+  getSlot().start({ ids, cancel });
 
   return cancel;
 }
@@ -154,6 +165,7 @@ afterEach(() => {
   }
 
   slots.length = 0;
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -917,5 +929,442 @@ describe("destroy", () => {
 
     expect(getNames(fixture)).toEqual(["link:remove"]);
     expect(container.childElementCount).toBe(0);
+  });
+});
+
+type CallbackName = Extract<keyof ChartOptions, `before${string}`>;
+
+/** One change of each method, on the diagram of `createDiagram()`. */
+interface VetoedChange {
+  action: VetoAction;
+  callback: CallbackName;
+  run: (chart: Chart) => Promise<unknown>;
+  /** The element of the change. */
+  id: string;
+  /** What the callback gets. */
+  argument: unknown;
+  /** The elements marked while the callback answers; none for a new element, which is not drawn yet. */
+  pending: string[];
+  events: (keyof ChartEvents)[];
+}
+
+const {
+  nodes: [NODE_A, NODE_B],
+  links: [LINK_AB, LINK_BC],
+} = createDiagram();
+
+const CHANGES: VetoedChange[] = [
+  {
+    action: "createNode",
+    callback: "beforeNodeAdd",
+    run: (chart) => chart.createNode({ id: "d", type: "task", x: 0, y: 0 }),
+    id: "d",
+    // the free position, not the requested one
+    argument: { node: { id: "d", type: "task", x: 0, y: -80 }, source: "api" },
+    pending: [],
+    events: ["node:add"],
+  },
+  {
+    action: "removeNode",
+    callback: "beforeNodeRemove",
+    run: (chart) => chart.removeNode("b"),
+    id: "b",
+    argument: { node: NODE_B, links: [LINK_AB, LINK_BC], source: "api" },
+    pending: ["b", "ab", "bc"],
+    events: ["link:remove", "link:remove", "node:remove"],
+  },
+  {
+    action: "moveNode",
+    callback: "beforeNodeMove",
+    run: (chart) => chart.moveNode("a", { x: 9, y: 111 }),
+    id: "a",
+    argument: { node: { ...NODE_A, y: 120 }, previous: NODE_A, source: "api" },
+    pending: ["a"],
+    events: ["node:drop"],
+  },
+  {
+    action: "renameNode",
+    callback: "beforeNodeRename",
+    run: (chart) => chart.renameNode("a", "Start"),
+    id: "a",
+    argument: { node: { ...NODE_A, name: "Start" }, previous: NODE_A, source: "api" },
+    pending: ["a"],
+    events: ["node:rename"],
+  },
+  {
+    action: "createLink",
+    callback: "beforeLinkAdd",
+    run: (chart) => chart.createLink({ id: "ac", source: A_RIGHT, target: C_TOP }),
+    id: "ac",
+    argument: { link: { id: "ac", source: A_RIGHT, target: C_TOP }, source: "api" },
+    pending: [],
+    events: ["link:add"],
+  },
+  {
+    action: "removeLink",
+    callback: "beforeLinkRemove",
+    run: (chart) => chart.removeLink("ab"),
+    id: "ab",
+    argument: { link: LINK_AB, source: "api" },
+    pending: ["ab"],
+    events: ["link:remove"],
+  },
+  {
+    action: "reconnectLink",
+    callback: "beforeLinkReconnect",
+    run: (chart) => chart.reconnectLink("ab", { target: C_TOP }),
+    id: "ab",
+    argument: { link: { ...LINK_AB, target: C_TOP }, previous: LINK_AB, source: "api" },
+    pending: ["ab"],
+    events: ["link:reconnect"],
+  },
+  {
+    action: "renameLink",
+    callback: "beforeLinkRename",
+    run: (chart) => chart.renameLink("ab", "no"),
+    id: "ab",
+    argument: { link: { ...LINK_AB, name: "no" }, previous: LINK_AB, source: "api" },
+    pending: ["ab"],
+    events: ["link:rename"],
+  },
+];
+
+/** A `before*` callback that answers when the test tells it to. */
+function createVeto(): {
+  callback: Mock<(change: unknown) => Promise<boolean>>;
+  /** Resolves when the callback is called. */
+  asked: Promise<void>;
+  answer: (value: boolean) => void;
+} {
+  let resolveAnswer = (_value: boolean): void => {};
+  let resolveAsked = (): void => {};
+  const asked = new Promise<void>((resolve) => {
+    resolveAsked = resolve;
+  });
+  const callback = vi.fn((_change: unknown) => {
+    resolveAsked();
+
+    return new Promise<boolean>((resolve) => {
+      resolveAnswer = resolve;
+    });
+  });
+
+  return {
+    callback,
+    asked,
+    answer: (value) => resolveAnswer(value),
+  };
+}
+
+function waitForFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
+}
+
+/** The ids of the elements marked as pending, nodes first. */
+function getPending({ container }: Fixture): (string | null)[] {
+  const elements = container.querySelectorAll(".fc-node--pending, .fc-link--pending");
+
+  return Array.from(
+    elements,
+    (element) => element.getAttribute("data-node-id") ?? element.getAttribute("data-link-id"),
+  );
+}
+
+function isBusy({ container }: Fixture): boolean {
+  return container.querySelector(".fc-chart--busy") !== null;
+}
+
+describe("veto", () => {
+  it.each(CHANGES)("should ask $callback and apply the change it agrees to", async (change) => {
+    const callback = vi.fn((_change: unknown) => true);
+    const fixture = createFixture({ [change.callback]: callback });
+
+    await change.run(fixture.chart);
+
+    expect(callback).toHaveBeenCalledExactlyOnceWith(change.argument);
+    expect(getNames(fixture)).toEqual(change.events);
+  });
+
+  it.each(CHANGES)("should reject $action and change nothing when $callback refuses", async (change) => {
+    const fixture = createFixture({ [change.callback]: () => Promise.resolve(false) });
+    const before = fixture.chart.getState();
+
+    const result = change.run(fixture.chart);
+
+    await expect(result).rejects.toBeInstanceOf(VetoError);
+    await expect(result).rejects.toMatchObject({ action: change.action, id: change.id });
+    expect(fixture.chart.getState()).toEqual(before);
+    expect(fixture.events).toEqual([]);
+  });
+
+  it.each(CHANGES.flatMap((change) => [true, false].map((isAgreed) => ({ ...change, isAgreed }))))(
+    "should mark the chart busy while $callback answers $isAgreed",
+    async (change) => {
+      const veto = createVeto();
+      const fixture = createFixture({ [change.callback]: veto.callback });
+      const before = fixture.chart.getState();
+
+      const result = Promise.allSettled([change.run(fixture.chart)]);
+      await veto.asked;
+      await waitForFrame();
+
+      expect(isBusy(fixture)).toBe(true);
+      expect(getPending(fixture)).toEqual(change.pending);
+      expect(fixture.chart.getState()).toEqual(before);
+      if (!change.pending.length) {
+        expect(fixture.container.querySelector(`[data-node-id="d"], [data-link-id="ac"]`)).toBeNull();
+      }
+
+      veto.answer(change.isAgreed);
+      await result;
+      await waitForFrame();
+
+      expect(isBusy(fixture)).toBe(false);
+      expect(getPending(fixture)).toEqual([]);
+    },
+  );
+
+  it("should not ask for calls that change nothing, invalid arguments and load()", async () => {
+    const callback = vi.fn(() => true);
+    const { chart } = createFixture(Object.fromEntries(CHANGES.map((change) => [change.callback, callback])));
+    const cancel = startGesture("c");
+
+    await chart.moveNode("a", { x: 4, y: -3 });
+    await chart.renameNode("a", "A");
+    await chart.reconnectLink("ab", {});
+    await chart.renameLink("ab", "yes");
+    await expect(chart.removeNode("x")).rejects.toThrow('Unknown node "x"');
+    await expect(chart.createNode({ type: "nope", x: 0, y: 0 })).rejects.toThrow("unknown node type");
+    await expect(chart.createLink({ source: A_RIGHT, target: B_LEFT })).rejects.toThrow("duplicate link");
+    expect(cancel).not.toHaveBeenCalled();
+    await chart.load(createDiagram());
+
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it("should leave the gesture and the classes alone for a change without a callback", async () => {
+    const fixture = createFixture({ beforeNodeRemove: () => false });
+    const cancel = startGesture("c");
+
+    const result = fixture.chart.renameNode("a", "Start");
+    await waitForFrame();
+    await result;
+
+    expect(cancel).not.toHaveBeenCalled();
+    expect(isBusy(fixture)).toBe(false);
+    expect(getPending(fixture)).toEqual([]);
+  });
+
+  it("should make the next changes and load() wait, and go on after a refusal", async () => {
+    const veto = createVeto();
+    const fixture = createFixture({ beforeNodeRemove: veto.callback });
+    const { chart } = fixture;
+    const before = chart.getState();
+
+    const results = Promise.allSettled([
+      chart.removeNode("a"),
+      chart.renameNode("b", "Next"),
+      chart.load(createDiagram()),
+    ]);
+    await veto.asked;
+    await waitForFrame();
+
+    expect(chart.getState()).toEqual(before);
+    expect(fixture.events).toEqual([]);
+
+    veto.answer(false);
+
+    expect((await results).map(({ status }) => status)).toEqual(["rejected", "fulfilled", "fulfilled"]);
+    expect(getNames(fixture)).toEqual(["node:rename", "diagram:load"]);
+  });
+
+  it("should clear the selection made while its removal waits", async () => {
+    const veto = createVeto();
+    const fixture = createFixture({ beforeNodeRemove: veto.callback });
+
+    const result = fixture.chart.removeNode("a");
+    await veto.asked;
+    fixture.chart.select("a");
+    veto.answer(true);
+    await result;
+
+    expect(fixture.chart.getSelection()).toBeNull();
+    expect(fixture.events.at(-1)).toEqual(["selection:change", { selection: null, source: "api" }]);
+  });
+
+  it.each<[string, () => boolean | Promise<boolean>]>([
+    ["a synchronous", () => true],
+    ["an asynchronous", () => Promise.resolve(false)],
+  ])("should cancel the gesture for %s callback, also when it edits another element", async (_name, callback) => {
+    const { chart } = createFixture({ beforeNodeRemove: callback });
+    const cancel = startGesture("c");
+
+    await Promise.allSettled([chart.removeNode("a")]);
+
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("should refuse new gestures until the answer", async () => {
+    const veto = createVeto();
+    const { chart } = createFixture({ beforeNodeRemove: veto.callback });
+    const cancel = startGesture("c");
+    const gesture = { ids: ["c"], cancel: vi.fn() };
+
+    const result = chart.removeNode("a");
+    await veto.asked;
+
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(getSlot().start(gesture)).toBeUndefined();
+
+    veto.answer(true);
+    await result;
+
+    expect(getSlot().start(gesture)).toBeDefined();
+  });
+
+  it("should leave select(), getState(), on() and setReadOnly() working while it waits", async () => {
+    const veto = createVeto();
+    const fixture = createFixture({ beforeNodeRemove: veto.callback });
+    const { chart } = fixture;
+    const listener = vi.fn();
+
+    const result = chart.removeNode("a");
+    await veto.asked;
+    chart.on("node:remove", listener);
+    chart.select("b");
+    chart.setReadOnly(true);
+
+    expect(getIds(chart.getState().nodes)).toEqual(["a", "b", "c"]);
+    expect(chart.getSelection()).toEqual({ kind: "node", id: "b" });
+
+    veto.answer(true);
+    await result;
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(getIds(chart.getState().nodes)).toEqual(["b", "c"]);
+  });
+
+  it.each<[string, Partial<ChartOptions>, number]>([
+    ["10000 ms by default", {}, 10000],
+    ["the vetoTimeout", { vetoTimeout: 500 }, 500],
+  ])("should refuse after %s", async (_name, options, timeout) => {
+    vi.useFakeTimers();
+    const veto = createVeto();
+    const fixture = createFixture({ ...options, beforeNodeRemove: veto.callback });
+    const refused = expect(fixture.chart.removeNode("a")).rejects.toThrow(`within ${timeout} ms`);
+
+    await vi.advanceTimersByTimeAsync(timeout - 1);
+    expect(isBusy(fixture)).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    await refused;
+
+    expect(isBusy(fixture)).toBe(false);
+    expect(getIds(fixture.chart.getState().nodes)).toEqual(["a", "b", "c"]);
+  });
+
+  it("should reject the waiting and the queued changes at once on destroy()", async () => {
+    vi.useFakeTimers();
+    const veto = createVeto();
+    const fixture = createFixture({ beforeNodeRemove: veto.callback });
+    const { chart, container, events } = fixture;
+
+    const waiting = chart.removeNode("a");
+    const results = Promise.allSettled([waiting, chart.renameNode("b", "Next")]);
+    await veto.asked;
+    chart.destroy();
+
+    const reason = { status: "rejected", reason: new Error("Chart is destroyed") };
+    expect(await results).toEqual([reason, reason]);
+    await expect(waiting).rejects.not.toBeInstanceOf(VetoError);
+    expect(vi.getTimerCount()).toBe(0);
+    veto.answer(true);
+    await vi.runAllTimersAsync();
+    expect(events).toEqual([]);
+    expect(container.childElementCount).toBe(0);
+  });
+
+  it("should let the callback destroy the chart", async () => {
+    const fixture = createFixture({
+      beforeNodeRemove: () => {
+        fixture.chart.destroy();
+
+        return true;
+      },
+    });
+
+    await expect(fixture.chart.removeNode("a")).rejects.toThrow("Chart is destroyed");
+
+    expect(fixture.events).toEqual([]);
+  });
+
+  it("should not apply a change agreed to just before destroy()", async () => {
+    const veto = createVeto();
+    const fixture = createFixture({ beforeNodeRemove: veto.callback });
+    const rejected = expect(fixture.chart.removeNode("a")).rejects.toThrow("Chart is destroyed");
+    await veto.asked;
+
+    veto.answer(true);
+    queueMicrotask(() => fixture.chart.destroy());
+
+    await rejected;
+    expect(fixture.events).toEqual([]);
+  });
+
+  it("should not let the callback change the state or the event through its argument", async () => {
+    const fixture = createFixture({
+      beforeNodeAdd: ({ node }: NodeChange) => {
+        node.x = 999;
+
+        return true;
+      },
+      beforeNodeMove: ({ node, previous }: NodeUpdate) => {
+        node.x = 999;
+        previous.x = 999;
+
+        return true;
+      },
+      beforeNodeRemove: ({ node, links }: NodeRemoval) => {
+        node.name = "changed";
+        for (const link of links) link.source.nodeId = "x";
+
+        return true;
+      },
+    });
+    const { chart, events } = fixture;
+
+    const created = await chart.createNode({ id: "d", type: "task", x: 0, y: 200 });
+    const previous = getNode(chart, "a");
+    const moved = await chart.moveNode("a", { x: 0, y: 120 });
+    const removed = getNode(chart, "b");
+    const links = chart.getState().links;
+    await chart.removeNode("b");
+
+    expect(created).toMatchObject({ x: 0, y: 200 });
+    expect(moved).toMatchObject({ x: 0, y: 120 });
+    expect(events).toEqual([
+      ["node:add", { node: created, source: "api" }],
+      ["node:drop", { node: moved, previous, source: "api" }],
+      ...links.map((link) => ["link:remove", { link, source: "api" }]),
+      ["node:remove", { node: removed, source: "api" }],
+    ]);
+  });
+
+  it("should keep the callbacks it was created with", async () => {
+    const container = createContainer();
+    const options: ChartOptions = {
+      container,
+      nodeTypes: NODE_TYPES,
+      diagram: createDiagram(),
+      beforeNodeRemove: () => true,
+    };
+    const chart = createChart(options);
+
+    options.beforeNodeRemove = () => false;
+
+    await expect(chart.removeNode("a")).resolves.toBeUndefined();
+    chart.destroy();
+    container.remove();
   });
 });

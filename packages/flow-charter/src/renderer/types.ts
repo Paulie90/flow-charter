@@ -37,7 +37,12 @@ export interface Renderer {
   root: HTMLDivElement;
   /** Draws a validated diagram in the next animation frame; of several calls in one frame the last one wins. */
   update(diagram: Diagram): void;
-  /** Draws the pending diagram now. */
+  /**
+   * Marks the nodes and links with these ids as waiting and the others as not, in the next animation frame. An element
+   * may not be drawn yet.
+   */
+  setPending(ids: readonly string[]): void;
+  /** Draws what waits for the next frame now. */
   flush(): void;
   destroy(): void;
 }

@@ -3,7 +3,8 @@
 - Status: accepted; amended 2026-12-29 (CHA-15): decision 5, `NodeShape` in the API sketch, "Not verified";
   amended 2026-12-29 (CHA-17): decisions 9 and 10, "Not verified";
   amended 2026-12-31 (CHA-16): decisions 9 and 10, "Not verified";
-  amended 2026-12-31 (CHA-32): decisions 7 and 8, "Not verified"
+  amended 2026-12-31 (CHA-32): decisions 7 and 8, "Not verified";
+  amended 2026-12-31 (CHA-33): decision 7, "Not verified"
 - Date: 2026-12-17
 - Supersedes: [0007](0007-architecture-and-public-api.md) in part
 
@@ -69,7 +70,18 @@ ADR 0007. Section numbers (§) refer to the requirements file.
    callback for it, if given. `false`, an exception, a rejected Promise or no
    answer within `vetoTimeout` refuses the change: an API call rejects with
    `VetoError` (`action`: the method name, `id`: the element id), a UI change
-   is undone without an event. Invalid arguments reject with an `Error`. Pan,
+   is undone without an event. The error of an exception or a rejection is in
+   `VetoError.cause`; for a UI change it goes to `reportError`. The time counts
+   from the call of the callback and a later answer is ignored. While the
+   callback answers, the container is `--busy` and the elements of the change
+   are `--pending` (a removed Node with its Links); `createNode` and
+   `createLink` show nothing new before the agreement. The start of the waiting
+   cancels the running edit gesture, also one of another element, and no new one
+   starts until the answer; the veto of a candidate Port (§8.3, §8.4) is part of
+   its gesture and does not cancel it. A callback that waits for a data-changing
+   method of its own instance blocks the queue until `vetoTimeout`. `destroy()`
+   rejects the waiting change at once with the `Error` of decision 9, not with
+   `VetoError`. Invalid arguments reject with an `Error`. Pan,
    zoom, selection, clicks and `load()` have no veto. A change is applied
    asynchronously, also when the queue is empty. A call that changes nothing (a
    move or rename to the current value, a reconnect to the current ports)
@@ -310,12 +322,14 @@ an unknown event name (`edge:click`), the removed `update` method, the
 
 ## Not verified
 
-Of the sketch, the veto (`before*`, `vetoTimeout`, `VetoError`, `VetoAction`;
-CHA-33), the viewport methods and events (CHA-18) and the gestures of the user
-(CHA-19, CHA-34, CHA-35, CHA-36) do not run yet. The performance target
-(CHA-38) is checked by the task that implements it. The text measurement tests (CHA-17) run in
-Chromium locally and also in Firefox and WebKit in CI; real Safari is not
-verified. The same holds for the hit testing of Links and Ports (CHA-16).
+Of the sketch, the viewport methods and events (CHA-18) and the gestures of the
+user (CHA-19, CHA-34, CHA-35, CHA-36) do not run yet. The veto (`before*`,
+`vetoTimeout`, `VetoError`, `VetoAction`; CHA-33) runs for changes from the API;
+for changes from the UI and for a candidate Port it comes with the gestures. The
+performance target (CHA-38) is checked by the task that implements it. The text
+measurement tests (CHA-17) run in Chromium locally and also in Firefox and
+WebKit in CI; real Safari is not verified. The same holds for the hit testing of
+Links and Ports (CHA-16).
 
 ## Consequences
 

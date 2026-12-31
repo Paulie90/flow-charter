@@ -93,6 +93,16 @@ function getClasses(element: Element): (string | null)[] {
   return Array.from(element.children, (child) => child.getAttribute("class"));
 }
 
+/** The ids of the elements marked as pending, nodes first. */
+function getPending(container: Element): (string | null)[] {
+  const elements = container.querySelectorAll(".fc-node--pending, .fc-link--pending");
+
+  return Array.from(
+    elements,
+    (element) => element.getAttribute("data-node-id") ?? element.getAttribute("data-link-id"),
+  );
+}
+
 function hover(element: Element, pointerType = "mouse"): void {
   element.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType }));
 }
@@ -103,6 +113,8 @@ afterEach(() => {
     container.remove();
   }
 
+  // before the timers: a spy would keep the fake `requestAnimationFrame` after them
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -420,6 +432,72 @@ describe("createRenderer", () => {
     hover(findNode(container, "a"), "touch");
 
     expect(findPorts(container, "a").classList).not.toContain("fc-ports--hover");
+  });
+
+  it("should mark the nodes and links with these ids as pending in the next frame", () => {
+    vi.useFakeTimers();
+    const { container, draw, renderer } = createFixture();
+    draw([A, B], [A_TO_B]);
+
+    renderer.setPending(["a", "ab"]);
+
+    expect(getPending(container)).toEqual([]);
+
+    vi.advanceTimersToNextFrame();
+
+    expect(getPending(container)).toEqual(["a", "ab"]);
+    expect(findPorts(container, "a").getAttribute("class")).toBe("fc-ports");
+
+    renderer.setPending([]);
+    vi.advanceTimersToNextFrame();
+
+    expect(getPending(container)).toEqual([]);
+  });
+
+  it("should mark an element drawn after it was set as pending", () => {
+    const { container, renderer } = createFixture();
+    renderer.update(createDiagram([A, B]));
+    renderer.setPending(["b", "ab"]);
+    renderer.update(createDiagram([A, B], [A_TO_B]));
+
+    renderer.flush();
+
+    expect(getPending(container)).toEqual(["b", "ab"]);
+  });
+
+  it("should keep the mark through later drawings", () => {
+    const { container, draw, renderer } = createFixture();
+    renderer.setPending(["a"]);
+
+    draw([A]);
+    draw([{ ...A, type: "decision" }]);
+
+    expect(getPending(container)).toEqual(["a"]);
+  });
+
+  it("should draw nothing for a mark set before the first diagram", () => {
+    vi.useFakeTimers();
+    const { container, renderer } = createFixture();
+
+    renderer.setPending(["a"]);
+
+    expect(vi.getTimerCount()).toBe(0);
+
+    renderer.update(createDiagram([A]));
+    vi.advanceTimersToNextFrame();
+
+    expect(getPending(container)).toEqual(["a"]);
+  });
+
+  it("should ask for no frame when a mark is set after destroy", () => {
+    vi.useFakeTimers();
+    const { draw, renderer } = createFixture();
+    draw([A]);
+    renderer.destroy();
+
+    renderer.setPending([]);
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("should remove its element and the pending frame on destroy, leaving the host element", () => {

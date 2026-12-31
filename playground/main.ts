@@ -4,6 +4,7 @@ import * as flowCharter from "flow-charter";
 import {
   type Chart,
   type ChartEvents,
+  type ChartOptions,
   createChart,
   type Diagram,
   type DiagramLink,
@@ -82,6 +83,8 @@ const LOGGED_EVENTS: (keyof ChartEvents)[] = [
   "selection:change",
   "diagram:load",
 ];
+const VETO_DELAY_MS = 1000;
+let isRefusing = false;
 
 const app = document.querySelector<HTMLElement>("#app");
 if (!app) throw new Error("#app not found");
@@ -96,10 +99,17 @@ const styles = document.createElement("style");
 styles.textContent = DEMO_STYLES;
 app.append(styles);
 
-const shapes = addDemo(app, "Shapes and links", SHAPES);
+const shapes = addDemo(app, "Shapes and links", SHAPES, {
+  beforeNodeAdd: answerLater,
+  beforeNodeRemove: answerLater,
+});
 for (const event of LOGGED_EVENTS) shapes.chart.on(event, (payload) => console.log(event, payload));
 addButton(app, "Add a node on top of Start", () => {
-  void shapes.chart.createNode({ type: "task", name: "New", x: 40, y: 80 });
+  logRefusal(shapes.chart.createNode({ type: "task", name: "New", x: 40, y: 80 }));
+});
+addButton(app, "Remove Reserve", () => logRefusal(shapes.chart.removeNode("reserve")));
+addToggle(app, "refuse changes", (checked) => {
+  isRefusing = checked;
 });
 addToggle(app, "read-only", (checked) => shapes.chart.setReadOnly(checked));
 addToggle(app, "fc-chart--linking", (checked) => shapes.root.classList.toggle("fc-chart--linking", checked));
@@ -122,8 +132,25 @@ function createLink(from: string, fromPort: PortId, to: string, toPort: PortId, 
   };
 }
 
+/** A slow host, so the waiting for the veto can be seen. */
+function answerLater(): Promise<boolean> {
+  return new Promise((resolve) => {
+    setTimeout(() => resolve(!isRefusing), VETO_DELAY_MS);
+  });
+}
+
+/** A refused or invalid change rejects; the demo only prints why. */
+function logRefusal(change: Promise<unknown>): void {
+  void change.catch((error: unknown) => console.log(String(error)));
+}
+
 /** Creates a chart under a heading; `root` is the element it draws in. */
-function addDemo(parent: HTMLElement, title: string, diagram: Diagram): { chart: Chart; root: Element } {
+function addDemo(
+  parent: HTMLElement,
+  title: string,
+  diagram: Diagram,
+  options: Pick<ChartOptions, "beforeNodeAdd" | "beforeNodeRemove"> = {},
+): { chart: Chart; root: Element } {
   const heading = document.createElement("h2");
   const container = document.createElement("div");
 
@@ -131,7 +158,7 @@ function addDemo(parent: HTMLElement, title: string, diagram: Diagram): { chart:
   container.className = "demo-chart";
   parent.append(heading, container);
 
-  const chart = createChart({ container, nodeTypes: NODE_TYPES, diagram });
+  const chart = createChart({ container, nodeTypes: NODE_TYPES, diagram, ...options });
   const root = container.firstElementChild;
   if (!root) throw new Error("The chart has added no element");
 

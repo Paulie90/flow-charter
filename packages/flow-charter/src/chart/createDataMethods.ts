@@ -5,7 +5,7 @@ import { copyNode } from "model/copyNode";
 import type { Diagram, DiagramLink, DiagramNode, NodeType, Point, PortRef } from "model/types";
 import { createId } from "utils/createId";
 import { replaceById } from "utils/replaceById";
-import { assertAlive } from "./assertAlive";
+import { confirmChange } from "./confirmChange";
 import { createQueue } from "./createQueue";
 import { emitSelection } from "./emitSelection";
 import { findSelection } from "./findSelection";
@@ -20,7 +20,10 @@ import type {
   NewLink,
   NewNode,
   NodeChange,
+  NodeRemoval,
   NodeUpdate,
+  VetoAction,
+  VetoCallback,
 } from "./types";
 
 type DataMethods = Pick<
@@ -38,14 +41,15 @@ type DataMethods = Pick<
 
 /**
  * Returns the methods that change the data. They copy their arguments at once and then run in one queue. A change goes
- * in this order: checks, payload, cancelled gesture, new state, drawing, events, result.
+ * in this order: checks, payload, veto, cancelled gesture, new state, drawing, events, result. The callback and the
+ * event get copies of their own.
  */
 export function createDataMethods(context: ChartContext): DataMethods {
-  const { rules, emitter, gestures } = context;
+  const { rules, emitter, gestures, options } = context;
   const queue = createQueue();
-  const change = <Result>(task: () => Result): Promise<Result> =>
+  const change = <Result>(task: () => Result | Promise<Result>): Promise<Result> =>
     queue.add(() => {
-      assertAlive(context.destroyed);
+      context.signal.throwIfAborted();
 
       return task();
     });
@@ -53,30 +57,37 @@ export function createDataMethods(context: ChartContext): DataMethods {
   const createNode = async (node: NewNode): Promise<DiagramNode> => {
     const input = copyNode(node);
 
-    return change(() => {
+    return change(async () => {
       const { nodes } = context.diagram;
       const requested: DiagramNode = { ...input, id: input.id ?? createId() };
       checkDiagram({ ...context.diagram, nodes: [...nodes, requested] }, rules.nodeTypes);
 
       const created = placeNode(requested, nodes, rules);
-      const payload: NodeChange = { node: copyNode(created), source: "api" };
+      const createPayload = (): NodeChange => ({ node: copyNode(created), source: "api" });
 
+      await confirmChange(context, options.beforeNodeAdd, createPayload(), {
+        action: "createNode",
+        id: created.id,
+        pendingIds: [],
+      });
       commit(context, { ...context.diagram, nodes: [...nodes, created] });
-      emitter.emit("node:add", payload);
+      emitter.emit("node:add", createPayload());
 
       return copyNode(created);
     });
   };
 
   const removeNode = async (id: string): Promise<void> =>
-    change(() => {
+    change(async () => {
       const { nodes, links } = context.diagram;
       const node = getById(nodes, "node", id);
       const attached = links.filter(({ source, target }) => source.nodeId === id || target.nodeId === id);
       const linkPayloads = attached.map((link): LinkChange => ({ link: copyLink(link), source: "api" }));
       const payload: NodeChange = { node: copyNode(node), source: "api" };
+      const removal: NodeRemoval = { node: copyNode(node), links: attached.map(copyLink), source: "api" };
       const ids = [id, ...attached.map((link) => link.id)];
 
+      await confirmChange(context, options.beforeNodeRemove, removal, { action: "removeNode", id, pendingIds: ids });
       gestures.cancelFor(ids);
       const isDeselected = deselect(context, ids);
       commit(context, {
@@ -103,7 +114,9 @@ export function createDataMethods(context: ChartContext): DataMethods {
       const moved = placeNode(requested, nodes, rules);
       if (moved.x === previous.x && moved.y === previous.y) return copyNode(previous);
 
-      return updateNode(context, "node:drop", moved, previous);
+      const update = { action: "moveNode", event: "node:drop", callback: options.beforeNodeMove } as const;
+
+      return updateNode(context, update, moved, previous);
     });
   };
 
@@ -112,32 +125,41 @@ export function createDataMethods(context: ChartContext): DataMethods {
       const previous = getById(context.diagram.nodes, "node", id);
       if ((previous.name ?? "") === name) return copyNode(previous);
 
-      return updateNode(context, "node:rename", { ...previous, name }, previous);
+      const update = { action: "renameNode", event: "node:rename", callback: options.beforeNodeRename } as const;
+
+      return updateNode(context, update, { ...previous, name }, previous);
     });
 
   const createLink = async (link: NewLink): Promise<DiagramLink> => {
     const input = copyLink(link);
 
-    return change(() => {
+    return change(async () => {
       const created: DiagramLink = { ...input, id: input.id ?? createId() };
       const links = [...context.diagram.links, created];
       checkDiagram({ ...context.diagram, links }, rules.nodeTypes);
 
-      const payload: LinkChange = { link: copyLink(created), source: "api" };
+      const createPayload = (): LinkChange => ({ link: copyLink(created), source: "api" });
 
+      await confirmChange(context, options.beforeLinkAdd, createPayload(), {
+        action: "createLink",
+        id: created.id,
+        pendingIds: [],
+      });
       commit(context, { ...context.diagram, links });
-      emitter.emit("link:add", payload);
+      emitter.emit("link:add", createPayload());
 
       return copyLink(created);
     });
   };
 
   const removeLink = async (id: string): Promise<void> =>
-    change(() => {
+    change(async () => {
       const { links } = context.diagram;
       const link = getById(links, "link", id);
       const payload: LinkChange = { link: copyLink(link), source: "api" };
+      const removal: LinkChange = { link: copyLink(link), source: "api" };
 
+      await confirmChange(context, options.beforeLinkRemove, removal, { action: "removeLink", id, pendingIds: [id] });
       gestures.cancelFor([id]);
       const isDeselected = deselect(context, [id]);
       commit(context, { ...context.diagram, links: links.filter((other) => other !== link) });
@@ -163,7 +185,13 @@ export function createDataMethods(context: ChartContext): DataMethods {
 
       checkDiagram({ ...context.diagram, links: replaceById(links, link) }, rules.nodeTypes);
 
-      return updateLink(context, "link:reconnect", link, previous);
+      const update = {
+        action: "reconnectLink",
+        event: "link:reconnect",
+        callback: options.beforeLinkReconnect,
+      } as const;
+
+      return updateLink(context, update, link, previous);
     });
   };
 
@@ -172,7 +200,9 @@ export function createDataMethods(context: ChartContext): DataMethods {
       const previous = getById(context.diagram.links, "link", id);
       if ((previous.name ?? "") === name) return copyLink(previous);
 
-      return updateLink(context, "link:rename", { ...previous, name }, previous);
+      const update = { action: "renameLink", event: "link:rename", callback: options.beforeLinkRename } as const;
+
+      return updateLink(context, update, { ...previous, name }, previous);
     });
 
   const load = async (diagram: Diagram): Promise<void> => {
@@ -213,35 +243,46 @@ export function createDataMethods(context: ChartContext): DataMethods {
 
 /** Saves the new diagram and draws it; before the events, because a listener may destroy the chart. */
 function commit(context: ChartContext, diagram: Diagram): void {
+  // `destroy()` may come between the answer of the veto and here
+  context.signal.throwIfAborted();
   context.diagram = diagram;
   context.renderer.update(diagram);
 }
 
-function updateNode(
+/** What differs between the changes of one existing element. */
+interface Update<Event extends keyof ChartEvents> {
+  action: VetoAction;
+  event: Event;
+  callback: VetoCallback<ChartEvents[Event]> | undefined;
+}
+
+async function updateNode(
   context: ChartContext,
-  event: "node:drop" | "node:rename",
+  { action, event, callback }: Update<"node:drop" | "node:rename">,
   node: DiagramNode,
   previous: DiagramNode,
-): DiagramNode {
-  const payload: NodeUpdate = { node: copyNode(node), previous: copyNode(previous), source: "api" };
+): Promise<DiagramNode> {
+  const createPayload = (): NodeUpdate => ({ node: copyNode(node), previous: copyNode(previous), source: "api" });
 
+  await confirmChange(context, callback, createPayload(), { action, id: node.id, pendingIds: [node.id] });
   if (event === "node:drop") context.gestures.cancelFor([node.id]);
   commit(context, { ...context.diagram, nodes: replaceById(context.diagram.nodes, node) });
-  context.emitter.emit(event, payload);
+  context.emitter.emit(event, createPayload());
 
   return copyNode(node);
 }
 
-function updateLink(
+async function updateLink(
   context: ChartContext,
-  event: "link:reconnect" | "link:rename",
+  { action, event, callback }: Update<"link:reconnect" | "link:rename">,
   link: DiagramLink,
   previous: DiagramLink,
-): DiagramLink {
-  const payload: LinkUpdate = { link: copyLink(link), previous: copyLink(previous), source: "api" };
+): Promise<DiagramLink> {
+  const createPayload = (): LinkUpdate => ({ link: copyLink(link), previous: copyLink(previous), source: "api" });
 
+  await confirmChange(context, callback, createPayload(), { action, id: link.id, pendingIds: [link.id] });
   commit(context, { ...context.diagram, links: replaceById(context.diagram.links, link) });
-  context.emitter.emit(event, payload);
+  context.emitter.emit(event, createPayload());
 
   return copyLink(link);
 }

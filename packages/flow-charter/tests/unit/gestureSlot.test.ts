@@ -1,4 +1,4 @@
-import { createGestureSlot, type Gesture } from "chart/createGestureSlot";
+import { createGestureSlot, type Gesture, type GestureSlot } from "chart/createGestureSlot";
 import { describe, expect, it, type Mock, vi } from "vitest";
 
 function createGesture(...ids: string[]): Gesture & { cancel: Mock<() => void> } {
@@ -6,6 +6,14 @@ function createGesture(...ids: string[]): Gesture & { cancel: Mock<() => void> }
     ids,
     cancel: vi.fn<() => void>(),
   };
+}
+
+/** Starts the gesture in a slot that is not locked. */
+function startGesture(slot: GestureSlot, gesture: Gesture): () => void {
+  const end = slot.start(gesture);
+  if (!end) throw new Error("The slot is locked");
+
+  return end;
 }
 
 describe("createGestureSlot", () => {
@@ -24,7 +32,7 @@ describe("createGestureSlot", () => {
   it("should not cancel an ended gesture", () => {
     const slot = createGestureSlot();
     const gesture = createGesture("a");
-    const end = slot.start(gesture);
+    const end = startGesture(slot, gesture);
 
     end();
     slot.cancel();
@@ -50,7 +58,7 @@ describe("createGestureSlot", () => {
     const slot = createGestureSlot();
     const first = createGesture("a");
     const second = createGesture("b");
-    const endFirst = slot.start(first);
+    const endFirst = startGesture(slot, first);
 
     slot.start(second);
     endFirst();
@@ -68,5 +76,49 @@ describe("createGestureSlot", () => {
     slot.cancel();
 
     expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("should cancel the running gesture once when it is locked", () => {
+    const slot = createGestureSlot();
+    const gesture = createGesture("a");
+    slot.start(gesture);
+
+    const unlock = slot.lock();
+    unlock();
+    slot.cancel();
+
+    expect(gesture.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("should refuse new gestures until it is unlocked", () => {
+    const slot = createGestureSlot();
+    const refused = createGesture("a");
+    const later = createGesture("b");
+    const unlock = slot.lock();
+
+    expect(slot.start(refused)).toBeUndefined();
+    slot.cancel();
+    unlock();
+    startGesture(slot, later);
+    slot.cancel();
+
+    expect(refused.cancel).not.toHaveBeenCalled();
+    expect(later.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("should refuse a gesture started by the one it cancels", () => {
+    const slot = createGestureSlot();
+    const next = createGesture("b");
+    let started: (() => void) | undefined;
+    slot.start({
+      ids: [],
+      cancel: () => {
+        started = slot.start(next);
+      },
+    });
+
+    slot.lock();
+
+    expect(started).toBeUndefined();
   });
 });

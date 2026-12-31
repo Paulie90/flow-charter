@@ -9,6 +9,7 @@ import { createPortsView } from "./createPortsView";
 import { createTextMeasurer } from "./createTextMeasurer";
 import { showPortsOnHover } from "./showPortsOnHover";
 import { syncViews } from "./syncViews";
+import { toggleStateClass } from "./toggleStateClass";
 import type { Layers, LinkItem, NamedView, Renderer, RendererOptions, TextMeasurer, View } from "./types";
 
 /** What one renderer draws with; the views are keyed as `drawDiagram` keys them. */
@@ -37,7 +38,9 @@ export function createRenderer(
   const nodeViews: Scene["nodeViews"] = new Map();
   const portViews: Scene["portViews"] = new Map();
   const linkViews: Scene["linkViews"] = new Map();
-  let pending: Diagram | undefined;
+  // kept after it is drawn, for the next drawing of the state classes
+  let latest: Diagram | undefined;
+  let pendingIds: ReadonlySet<string> = new Set();
   let frame: number | undefined;
 
   // appended first: the measurer reads at once whether it is shown
@@ -62,21 +65,35 @@ export function createRenderer(
   };
 
   const flush = (): void => {
-    cancelFrame();
-    if (!pending) return;
+    if (frame === undefined) return;
 
-    drawDiagram(scene, pending);
-    pending = undefined;
+    cancelFrame();
+    if (!latest) return;
+
+    drawDiagram(scene, latest);
+    // part of the drawing: an element may be drawn for the first time after `setPending`
+    toggleStateClass(layers.nodes, "data-node-id", "fc-node--pending", pendingIds);
+    toggleStateClass(layers.links, "data-link-id", "fc-link--pending", pendingIds);
+  };
+
+  const scheduleDrawing = (): void => {
+    frame ??= requestAnimationFrame(flush);
   };
 
   const update = (diagram: Diagram): void => {
-    pending = diagram;
-    frame ??= requestAnimationFrame(flush);
+    latest = diagram;
+    scheduleDrawing();
+  };
+
+  const setPending = (ids: readonly string[]): void => {
+    pendingIds = new Set(ids);
+    // without a diagram there is nothing to mark; a destroyed renderer has none
+    if (latest) scheduleDrawing();
   };
 
   const destroy = (): void => {
     cancelFrame();
-    pending = undefined;
+    latest = undefined;
     measurer.destroy();
     layers.root.remove();
   };
@@ -84,6 +101,7 @@ export function createRenderer(
   return {
     root: layers.root,
     update,
+    setPending,
     flush,
     destroy,
   };

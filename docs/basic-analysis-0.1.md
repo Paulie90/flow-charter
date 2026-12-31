@@ -500,14 +500,24 @@ wysyłają niczego. Host nie może traktować pozycji z `node:drag` jako stanu. 
   miejsca), poprzednie wartości i `source`. Zwraca `Promise<boolean>`. Wartość `boolean` bez Promise też jest
   akceptowana.
 - Odmową jest każdy z tych wyników: `false`, wyjątek, odrzucony Promise, brak odpowiedzi w czasie `vetoTimeout`.
+- Czas `vetoTimeout` liczy się od wywołania callbacku, nie od wejścia do kolejki. Odpowiedź po czasie jest
+  ignorowana, także odrzucony Promise.
 - **W czasie oczekiwania:**
   - element ma klasę `--pending`, a kontener klasę `--busy`;
+  - przy usuwaniu Node'a klasę `--pending` dostają też Linki, które znikną razem z nim;
+  - przy `createNode` i `createLink` elementu nie widać do zgody, jest tylko `--busy` na kontenerze;
+  - początek oczekiwania anuluje trwający gest edycji (jak Escape), także gdy zmiana dotyczy innego elementu;
   - gesty edycji są ignorowane: przeciąganie, tworzenie i przepinanie Linków, Delete, edycja nazw;
   - pan, zoom, kliknięcia i zaznaczanie działają;
   - wywołania API czekają w kolejce i wykonują się po kolei.
+- Veto kandydata przy tworzeniu i przepinaniu Linka (8.3, 8.4) jest częścią swojego gestu: nie anuluje go.
+- Callback nie może czekać na metodę zmieniającą dane tej samej instancji: kolejka wykona ją dopiero po tej
+  zmianie, więc veto skończy się upływem `vetoTimeout`.
 - **Odmowa przy API:** metoda zwraca odrzucony Promise z błędem `VetoError` (pola `action`: nazwa akcji, `id`:
   id elementu).
 - **Odmowa w UI:** zmiana się cofa, bez eventu.
+- Przy wyjątku i odrzuconym Promise oryginalny błąd jest w `VetoError.cause`. Przy zmianie z UI trafia do
+  `reportError`.
 - Kaskada przy usuwaniu Node'a: jedno veto `beforeNodeRemove` z listą Linków. Linki nie dostają osobnego
   `beforeLinkRemove`.
 
@@ -548,7 +558,8 @@ Instancję tworzy fabryka `createChart(options)`. Metody zmieniające dane są a
 - Wywołanie API, które usuwa lub przesuwa element objęty trwającym gestem użytkownika, anuluje ten gest.
 - Walidacja danych nie jest osobną funkcją publiczną: wykonują ją `createChart` i `load()`.
 - Po `destroy()`: oczekujące w kolejce i kolejne wywołania metod zmieniających dane kończą się odrzuconym Promise z
-  błędem, a pozostałe metody (poza `destroy()`) rzucają błąd.
+  błędem, a pozostałe metody (poza `destroy()`) rzucają błąd. Zmiana czekająca na veto też jest odrzucana tym błędem
+  (nie `VetoError`), od razu, bez czekania na callback.
 
 ## 12. Eventy
 

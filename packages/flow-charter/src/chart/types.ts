@@ -46,7 +46,23 @@ export interface LinkUpdate extends LinkChange {
   previous: DiagramLink;
 }
 
-/** A host callback that agrees to a change or refuses it. Not called yet: CHA-33. */
+/** The method a `before*` callback can refuse, in `VetoError.action`. */
+export type VetoAction =
+  | "createNode"
+  | "removeNode"
+  | "moveNode"
+  | "renameNode"
+  | "createLink"
+  | "removeLink"
+  | "reconnectLink"
+  | "renameLink";
+
+/**
+ * A host callback that agrees to a change with `true` or refuses it. It gets a copy of the change.
+ *
+ * It must not wait for a method of the same chart that changes the data: the queue runs that method only after this
+ * change, so the callback runs out of `vetoTimeout`.
+ */
 export type VetoCallback<Change> = (change: Change) => boolean | Promise<boolean>;
 
 /** The options of `createChart`. Only `readOnly` can change later, with `setReadOnly()`. */
@@ -67,23 +83,26 @@ export interface ChartOptions {
   zoomStep?: number;
   /** Turns editing by the user off, not the methods; default: `false`. */
   readOnly?: boolean;
-  /** Time for a `before*` callback to answer; default: 10000 ms. No effect yet: CHA-33. */
+  /**
+   * Time for a `before*` callback to answer, counted from its call; default: 10000 ms, at most 2147483647 ms (a longer
+   * one, also `Infinity`, refuses at once).
+   */
   vetoTimeout?: number;
-  /** No effect yet: CHA-33. */
+  /** Agrees to adding a node, which has its id and free position. */
   beforeNodeAdd?: VetoCallback<NodeChange>;
-  /** No effect yet: CHA-33. */
+  /** Agrees to removing a node with its links; `beforeLinkRemove` is not called for them. */
   beforeNodeRemove?: VetoCallback<NodeRemoval>;
-  /** No effect yet: CHA-33. */
+  /** Agrees to moving a node to its free position. */
   beforeNodeMove?: VetoCallback<NodeUpdate>;
-  /** No effect yet: CHA-33. */
+  /** Agrees to renaming a node. */
   beforeNodeRename?: VetoCallback<NodeUpdate>;
-  /** No effect yet: CHA-33. */
+  /** Agrees to adding a link. */
   beforeLinkAdd?: VetoCallback<LinkChange>;
-  /** No effect yet: CHA-33. */
+  /** Agrees to removing a link. */
   beforeLinkRemove?: VetoCallback<LinkChange>;
-  /** No effect yet: CHA-33. */
+  /** Agrees to moving the ends of a link to other ports. */
   beforeLinkReconnect?: VetoCallback<LinkUpdate>;
-  /** No effect yet: CHA-33. */
+  /** Agrees to renaming a link. */
   beforeLinkRename?: VetoCallback<LinkUpdate>;
 }
 
@@ -128,8 +147,9 @@ export interface ChartEvents {
 }
 
 /**
- * One chart. The methods that change the data run one after another in the order of the calls, never at once. They
- * reject for invalid arguments and after `destroy()`; the other methods except `destroy()` throw after it.
+ * One chart. The methods that change the data run one after another in the order of the calls, never at once, each after
+ * the `before*` callback of its change has agreed. They reject with `VetoError` when it does not, and for invalid
+ * arguments and after `destroy()`; the other methods except `destroy()` throw after it.
  */
 export interface Chart {
   /** Adds a node on the free grid position nearest to the given one. */
@@ -169,7 +189,11 @@ export interface ChartContext {
   /** Never mutated: a change replaces the objects it touches. */
   diagram: Diagram;
   selection: Selection;
-  destroyed: boolean;
+  /** Aborted by `destroy()`; its reason is the error of the calls made after it. */
+  readonly signal: AbortSignal;
+  /** A copy of the options of `createChart`, so the callbacks are fixed for the instance. */
+  readonly options: Readonly<ChartOptions>;
+  readonly vetoTimeout: number;
   readonly rules: DiagramRules;
   readonly renderer: Renderer;
   readonly emitter: Emitter<ChartEvents>;

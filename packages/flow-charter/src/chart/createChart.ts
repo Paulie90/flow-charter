@@ -2,7 +2,6 @@ import { copyDiagram } from "model/copyDiagram";
 import type { Diagram, DiagramRules } from "model/types";
 import { createRenderer } from "renderer/createRenderer";
 import { createEmitter } from "utils/createEmitter";
-import { assertAlive } from "./assertAlive";
 import { createDataMethods } from "./createDataMethods";
 import { createGestureSlot } from "./createGestureSlot";
 import { emitSelection } from "./emitSelection";
@@ -13,6 +12,7 @@ import type { Chart, ChartContext, ChartEvents, ChartOptions, Selection } from "
 const DEFAULT_GRID_SIZE = 20;
 const DEFAULT_MIN_ZOOM = 0.25;
 const DEFAULT_MAX_ZOOM = 4;
+const DEFAULT_VETO_TIMEOUT = 10000;
 const EMPTY_DIAGRAM: Diagram = {
   version: 1,
   nodes: [],
@@ -32,6 +32,7 @@ export function createChart(options: ChartOptions): Chart {
     minZoom = DEFAULT_MIN_ZOOM,
     maxZoom = DEFAULT_MAX_ZOOM,
     readOnly = false,
+    vetoTimeout = DEFAULT_VETO_TIMEOUT,
   } = options;
   // a copy: the types are fixed for the instance, whatever the host does with its list later
   const nodeTypes = options.nodeTypes.map((type) => ({ ...type }));
@@ -49,10 +50,13 @@ export function createChart(options: ChartOptions): Chart {
     throw error;
   }
 
+  const controller = new AbortController();
   const context: ChartContext = {
     diagram,
     selection: null,
-    destroyed: false,
+    signal: controller.signal,
+    options: { ...options },
+    vetoTimeout,
     rules,
     renderer,
     emitter: createEmitter<ChartEvents>(),
@@ -60,19 +64,19 @@ export function createChart(options: ChartOptions): Chart {
   };
 
   const getState = (): Diagram => {
-    assertAlive(context.destroyed);
+    context.signal.throwIfAborted();
 
     return copyDiagram(context.diagram);
   };
 
   const getSelection = (): Selection => {
-    assertAlive(context.destroyed);
+    context.signal.throwIfAborted();
 
     return context.selection && { ...context.selection };
   };
 
   const select = (id: string | null): void => {
-    assertAlive(context.destroyed);
+    context.signal.throwIfAborted();
     const selection = id === null ? null : findSelection(context.diagram, id);
     // unknown id, or nothing changes; ids are unique among nodes and links, so they are enough to compare
     if (selection === undefined || selection?.id === context.selection?.id) return;
@@ -82,7 +86,7 @@ export function createChart(options: ChartOptions): Chart {
   };
 
   const setReadOnly = (value: boolean): void => {
-    assertAlive(context.destroyed);
+    context.signal.throwIfAborted();
     renderer.root.classList.toggle("fc-chart--readonly", value);
     if (value) context.gestures.cancel();
   };
@@ -91,15 +95,15 @@ export function createChart(options: ChartOptions): Chart {
     event: K,
     listener: (payload: ChartEvents[K]) => void,
   ): (() => void) => {
-    assertAlive(context.destroyed);
+    context.signal.throwIfAborted();
 
     return context.emitter.on(event, listener);
   };
 
   const destroy = (): void => {
-    if (context.destroyed) return;
+    if (context.signal.aborted) return;
 
-    context.destroyed = true;
+    controller.abort(new Error("Chart is destroyed"));
     context.gestures.cancel();
     renderer.destroy();
     context.emitter.clear();

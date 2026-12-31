@@ -12,8 +12,10 @@ export type {
   NodeRemoval,
   NodeUpdate,
   Selection,
+  VetoAction,
   VetoCallback,
 } from "chart/types";
+export { VetoError } from "chart/VetoError";
 export { DiagramValidationError } from "model/DiagramValidationError";
 export type {
   Diagram,
