@@ -1,5 +1,5 @@
-import type { Rect } from "grid/types";
 import type { NodeShape, Point, PortId } from "model/types";
+import type { Rect } from "./types";
 
 // Port positions as fractions of the node's width and height.
 const RECT_PORTS: Record<PortId, Point> = {

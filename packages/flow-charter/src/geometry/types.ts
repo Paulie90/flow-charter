@@ -23,3 +23,5 @@ export interface Size {
   width: number;
   height: number;
 }
+
+export interface Rect extends Point, Size {}

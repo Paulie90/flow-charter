@@ -2,6 +2,7 @@ import { collectDiagramIssues } from "model/collectDiagramIssues";
 import { copyDiagram } from "model/copyDiagram";
 import { copyLink } from "model/copyLink";
 import { copyNode } from "model/copyNode";
+import { normalizeDiagram } from "model/normalizeDiagram";
 import type { Diagram, DiagramLink, DiagramNode, NodeType, Point, PortRef } from "model/types";
 import { createId } from "utils/createId";
 import { replaceById } from "utils/replaceById";
@@ -10,11 +11,9 @@ import { createQueue } from "./createQueue";
 import { emitSelection } from "./emitSelection";
 import { findSelection } from "./findSelection";
 import { placeNode } from "./placeNode";
-import { prepareDiagram } from "./prepareDiagram";
 import type {
   Chart,
   ChartContext,
-  ChartEvents,
   LinkChange,
   LinkUpdate,
   NewLink,
@@ -22,8 +21,6 @@ import type {
   NodeChange,
   NodeRemoval,
   NodeUpdate,
-  VetoAction,
-  VetoCallback,
 } from "./types";
 
 type DataMethods = Pick<
@@ -41,11 +38,11 @@ type DataMethods = Pick<
 
 /**
  * Returns the methods that change the data. They copy their arguments at once and then run in one queue. A change goes
- * in this order: checks, payload, veto, cancelled gesture, new state, drawing, events, result. The callback and the
- * event get copies of their own.
+ * in this order: checks, veto, cancelled gesture, new state, drawing, events, result. The callback, the event and the
+ * result get copies of their own.
  */
 export function createDataMethods(context: ChartContext): DataMethods {
-  const { rules, emitter, gestures, options } = context;
+  const { rules, emitter, gestures } = context;
   const queue = createQueue();
   const change = <Result>(task: () => Result | Promise<Result>): Promise<Result> =>
     queue.add(() => {
@@ -65,11 +62,7 @@ export function createDataMethods(context: ChartContext): DataMethods {
       const created = placeNode(requested, nodes, rules);
       const createPayload = (): NodeChange => ({ node: copyNode(created), source: "api" });
 
-      await confirmChange(context, options.beforeNodeAdd, createPayload(), {
-        action: "createNode",
-        id: created.id,
-        pendingIds: [],
-      });
+      await confirmChange(context, "createNode", created.id, createPayload(), []);
       commit(context, { ...context.diagram, nodes: [...nodes, created] });
       emitter.emit("node:add", createPayload());
 
@@ -82,22 +75,19 @@ export function createDataMethods(context: ChartContext): DataMethods {
       const { nodes, links } = context.diagram;
       const node = getById(nodes, "node", id);
       const attached = links.filter(({ source, target }) => source.nodeId === id || target.nodeId === id);
-      const linkPayloads = attached.map((link): LinkChange => ({ link: copyLink(link), source: "api" }));
-      const payload: NodeChange = { node: copyNode(node), source: "api" };
-      const removal: NodeRemoval = { node: copyNode(node), links: attached.map(copyLink), source: "api" };
       const ids = [id, ...attached.map((link) => link.id)];
+      const removal: NodeRemoval = { node: copyNode(node), links: attached.map(copyLink), source: "api" };
 
-      await confirmChange(context, options.beforeNodeRemove, removal, { action: "removeNode", id, pendingIds: ids });
+      await confirmChange(context, "removeNode", id, removal, ids);
       gestures.cancelFor(ids);
-      const isDeselected = deselect(context, ids);
-      commit(context, {
+      const isDeselected = commit(context, {
         ...context.diagram,
         nodes: nodes.filter((other) => other !== node),
         links: links.filter((link) => !attached.includes(link)),
       });
 
-      for (const linkPayload of linkPayloads) emitter.emit("link:remove", linkPayload);
-      emitter.emit("node:remove", payload);
+      for (const link of attached) emitter.emit("link:remove", { link: copyLink(link), source: "api" });
+      emitter.emit("node:remove", { node: copyNode(node), source: "api" });
       if (isDeselected) emitSelection(context);
     });
 
@@ -114,9 +104,7 @@ export function createDataMethods(context: ChartContext): DataMethods {
       const moved = placeNode(requested, nodes, rules);
       if (moved.x === previous.x && moved.y === previous.y) return copyNode(previous);
 
-      const update = { action: "moveNode", event: "node:drop", callback: options.beforeNodeMove } as const;
-
-      return updateNode(context, update, moved, previous);
+      return updateNode(context, "moveNode", moved, previous);
     });
   };
 
@@ -125,9 +113,7 @@ export function createDataMethods(context: ChartContext): DataMethods {
       const previous = getById(context.diagram.nodes, "node", id);
       if ((previous.name ?? "") === name) return copyNode(previous);
 
-      const update = { action: "renameNode", event: "node:rename", callback: options.beforeNodeRename } as const;
-
-      return updateNode(context, update, { ...previous, name }, previous);
+      return updateNode(context, "renameNode", { ...previous, name }, previous);
     });
 
   const createLink = async (link: NewLink): Promise<DiagramLink> => {
@@ -140,11 +126,7 @@ export function createDataMethods(context: ChartContext): DataMethods {
 
       const createPayload = (): LinkChange => ({ link: copyLink(created), source: "api" });
 
-      await confirmChange(context, options.beforeLinkAdd, createPayload(), {
-        action: "createLink",
-        id: created.id,
-        pendingIds: [],
-      });
+      await confirmChange(context, "createLink", created.id, createPayload(), []);
       commit(context, { ...context.diagram, links });
       emitter.emit("link:add", createPayload());
 
@@ -156,15 +138,13 @@ export function createDataMethods(context: ChartContext): DataMethods {
     change(async () => {
       const { links } = context.diagram;
       const link = getById(links, "link", id);
-      const payload: LinkChange = { link: copyLink(link), source: "api" };
-      const removal: LinkChange = { link: copyLink(link), source: "api" };
+      const createPayload = (): LinkChange => ({ link: copyLink(link), source: "api" });
 
-      await confirmChange(context, options.beforeLinkRemove, removal, { action: "removeLink", id, pendingIds: [id] });
+      await confirmChange(context, "removeLink", id, createPayload());
       gestures.cancelFor([id]);
-      const isDeselected = deselect(context, [id]);
-      commit(context, { ...context.diagram, links: links.filter((other) => other !== link) });
+      const isDeselected = commit(context, { ...context.diagram, links: links.filter((other) => other !== link) });
 
-      emitter.emit("link:remove", payload);
+      emitter.emit("link:remove", createPayload());
       if (isDeselected) emitSelection(context);
     });
 
@@ -185,13 +165,7 @@ export function createDataMethods(context: ChartContext): DataMethods {
 
       checkDiagram({ ...context.diagram, links: replaceById(links, link) }, rules.nodeTypes);
 
-      const update = {
-        action: "reconnectLink",
-        event: "link:reconnect",
-        callback: options.beforeLinkReconnect,
-      } as const;
-
-      return updateLink(context, update, link, previous);
+      return updateLink(context, "reconnectLink", link, previous);
     });
   };
 
@@ -200,30 +174,20 @@ export function createDataMethods(context: ChartContext): DataMethods {
       const previous = getById(context.diagram.links, "link", id);
       if ((previous.name ?? "") === name) return copyLink(previous);
 
-      const update = { action: "renameLink", event: "link:rename", callback: options.beforeLinkRename } as const;
-
-      return updateLink(context, update, { ...previous, name }, previous);
+      return updateLink(context, "renameLink", { ...previous, name }, previous);
     });
 
   const load = async (diagram: Diagram): Promise<void> => {
     const input = copyDiagram(diagram);
 
     return change(() => {
-      const next = prepareDiagram(input, rules);
-      const payload: ChartEvents["diagram:load"] = {
-        diagram: copyDiagram(next),
-        previous: copyDiagram(context.diagram),
-        source: "api",
-      };
+      const next = normalizeDiagram(input, rules);
+      const previous = context.diagram;
 
       gestures.cancel();
-      const { selection } = context;
-      // the selection stays when the new diagram has an element of the same id and kind
-      const isDeselected = selection !== null && findSelection(next, selection.id)?.kind !== selection.kind;
-      if (isDeselected) context.selection = null;
-      commit(context, next);
+      const isDeselected = commit(context, next);
 
-      emitter.emit("diagram:load", payload);
+      emitter.emit("diagram:load", { diagram: copyDiagram(next), previous: copyDiagram(previous), source: "api" });
       if (isDeselected) emitSelection(context);
     });
   };
@@ -241,48 +205,51 @@ export function createDataMethods(context: ChartContext): DataMethods {
   };
 }
 
-/** Saves the new diagram and draws it; before the events, because a listener may destroy the chart. */
-function commit(context: ChartContext, diagram: Diagram): void {
+/**
+ * Saves the new diagram and draws it; before the events, because a listener may destroy the chart. Clears the selection
+ * when the diagram has no element of the same id and kind, and returns whether it did.
+ */
+function commit(context: ChartContext, diagram: Diagram): boolean {
   // `destroy()` may come between the answer of the veto and here
   context.signal.throwIfAborted();
   context.diagram = diagram;
   context.renderer.update(diagram);
-}
 
-/** What differs between the changes of one existing element. */
-interface Update<Event extends keyof ChartEvents> {
-  action: VetoAction;
-  event: Event;
-  callback: VetoCallback<ChartEvents[Event]> | undefined;
+  const { selection } = context;
+  if (!selection || findSelection(diagram, selection.id)?.kind === selection.kind) return false;
+
+  context.selection = null;
+
+  return true;
 }
 
 async function updateNode(
   context: ChartContext,
-  { action, event, callback }: Update<"node:drop" | "node:rename">,
+  action: "moveNode" | "renameNode",
   node: DiagramNode,
   previous: DiagramNode,
 ): Promise<DiagramNode> {
   const createPayload = (): NodeUpdate => ({ node: copyNode(node), previous: copyNode(previous), source: "api" });
 
-  await confirmChange(context, callback, createPayload(), { action, id: node.id, pendingIds: [node.id] });
-  if (event === "node:drop") context.gestures.cancelFor([node.id]);
+  await confirmChange(context, action, node.id, createPayload());
+  if (action === "moveNode") context.gestures.cancelFor([node.id]);
   commit(context, { ...context.diagram, nodes: replaceById(context.diagram.nodes, node) });
-  context.emitter.emit(event, createPayload());
+  context.emitter.emit(action === "moveNode" ? "node:drop" : "node:rename", createPayload());
 
   return copyNode(node);
 }
 
 async function updateLink(
   context: ChartContext,
-  { action, event, callback }: Update<"link:reconnect" | "link:rename">,
+  action: "reconnectLink" | "renameLink",
   link: DiagramLink,
   previous: DiagramLink,
 ): Promise<DiagramLink> {
   const createPayload = (): LinkUpdate => ({ link: copyLink(link), previous: copyLink(previous), source: "api" });
 
-  await confirmChange(context, callback, createPayload(), { action, id: link.id, pendingIds: [link.id] });
+  await confirmChange(context, action, link.id, createPayload());
   commit(context, { ...context.diagram, links: replaceById(context.diagram.links, link) });
-  context.emitter.emit(event, createPayload());
+  context.emitter.emit(action === "reconnectLink" ? "link:reconnect" : "link:rename", createPayload());
 
   return copyLink(link);
 }
@@ -298,15 +265,6 @@ function getById<Item extends { id: string }>(items: readonly Item[], kind: "nod
   if (!item) throw new Error(`Unknown ${kind} ${JSON.stringify(id)}`);
 
   return item;
-}
-
-/** Clears the selection when it is one of the ids; returns whether it was. */
-function deselect(context: ChartContext, ids: readonly string[]): boolean {
-  if (!context.selection || !ids.includes(context.selection.id)) return false;
-
-  context.selection = null;
-
-  return true;
 }
 
 function isSamePort(first: PortRef, second: PortRef): boolean {

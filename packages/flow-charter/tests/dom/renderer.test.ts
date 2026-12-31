@@ -1,9 +1,11 @@
 import type { Diagram, DiagramLink, DiagramNode, NodeType, PortId } from "model/types";
 import { createRenderer } from "renderer/createRenderer";
-import type { createTextMeasurer } from "renderer/createTextMeasurer";
+import { createTextMeasurer } from "renderer/createTextMeasurer";
 import type { Renderer, TextLimits, TextMeasurer } from "renderer/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFakeTextMeasurer } from "../createFakeTextMeasurer";
+
+vi.mock("renderer/createTextMeasurer", () => ({ createTextMeasurer: vi.fn() }));
 
 const NODE_TYPES: readonly NodeType[] = [
   { id: "task", label: "Task", shape: "rect", width: 120, height: 60 },
@@ -36,10 +38,11 @@ interface Fixture {
 const fixtures: Fixture[] = [];
 
 function createFixture(createMeasurer: typeof createTextMeasurer = () => createFakeTextMeasurer(LIMITS)): Fixture {
+  vi.mocked(createTextMeasurer).mockImplementation(createMeasurer);
   const container = document.createElement("div");
   document.body.append(container);
 
-  const renderer = createRenderer({ container, nodeTypes: NODE_TYPES, gridSize: 20 }, createMeasurer);
+  const renderer = createRenderer({ container, nodeTypes: NODE_TYPES, gridSize: 20 });
   const draw = (nodes: DiagramNode[], links: DiagramLink[] = []): void => {
     renderer.update(createDiagram(nodes, links));
     renderer.flush();
@@ -334,6 +337,29 @@ describe("createRenderer", () => {
     expect(link?.querySelector(".fc-link__arrow")?.getAttribute("transform")).toBe("translate(300 120) rotate(0)");
   });
 
+  it("should move a node moved only down, with its ports and links", () => {
+    const { container, draw } = createFixture();
+    draw([A, B], [A_TO_B]);
+
+    draw([A, { ...B, y: 200 }], [A_TO_B]);
+
+    expect(findNode(container, "b").getAttribute("transform")).toBe("translate(200 200)");
+    expect(findPorts(container, "b").getAttribute("transform")).toBe("translate(200 200)");
+    expect(find(findLink(container, "ab"), ".fc-link__path").getAttribute("d")).toMatch(/, 200 220$/);
+  });
+
+  it("should not move any element when the same data is drawn again", () => {
+    const { container, draw } = createFixture();
+    draw([A, B], [A_TO_B]);
+    const observer = new MutationObserver(() => {});
+    for (const layer of LAYERS) observer.observe(find(container, `.fc-chart__${layer}`), { childList: true });
+
+    draw([A, B], [A_TO_B]);
+
+    expect(observer.takeRecords()).toEqual([]);
+    observer.disconnect();
+  });
+
   it("should build the elements again when the type of a node changes", () => {
     const { container, draw } = createFixture();
     draw([A, B], [A_TO_B]);
@@ -425,6 +451,15 @@ describe("createRenderer", () => {
     expect(findPorts(container, "a").classList).not.toContain("fc-ports--hover");
   });
 
+  it("should show the ports under a pen", () => {
+    const { container, draw } = createFixture();
+    draw([A]);
+
+    hover(findNode(container, "a"), "pen");
+
+    expect(findPorts(container, "a").classList).toContain("fc-ports--hover");
+  });
+
   it("should not show the ports under a finger", () => {
     const { container, draw } = createFixture();
     draw([A]);
@@ -509,7 +544,8 @@ describe("createRenderer", () => {
     container.append(document.createElement("span"));
     document.body.append(container);
     const before = container.outerHTML;
-    const renderer = createRenderer({ container, nodeTypes: NODE_TYPES, gridSize: 20 }, () => measurer);
+    vi.mocked(createTextMeasurer).mockImplementation(() => measurer);
+    const renderer = createRenderer({ container, nodeTypes: NODE_TYPES, gridSize: 20 });
     renderer.update(createDiagram([A]));
 
     renderer.destroy();

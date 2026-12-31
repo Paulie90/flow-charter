@@ -13,12 +13,10 @@ export function createNodeView(id: string, type: NodeType, measurer: TextMeasure
   const title = createSvgElement("title");
   const text = createSvgElement("text", {
     class: "fc-node__name",
-    x: String(type.width / 2),
-    y: String(type.height / 2),
+    x: type.width / 2,
+    y: type.height / 2,
   });
   let name = "";
-  let x: number | undefined;
-  let y: number | undefined;
 
   element.append(title, createNodeShape(type), text);
 
@@ -30,10 +28,7 @@ export function createNodeView(id: string, type: NodeType, measurer: TextMeasure
   };
 
   const update = (node: DiagramNode): void => {
-    if (node.x !== x || node.y !== y) {
-      ({ x, y } = node);
-      setTranslate(element, node);
-    }
+    setTranslate(element, node);
 
     const nextName = node.name ?? "";
     if (nextName === name) return;

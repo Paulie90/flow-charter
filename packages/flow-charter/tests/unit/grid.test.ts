@@ -1,8 +1,8 @@
+import type { Rect } from "geometry/types";
 import { findNearestFreePosition } from "grid/findNearestFreePosition";
 import { findOverlappingIds } from "grid/findOverlappingIds";
 import { isColliding } from "grid/isColliding";
 import { snapPosition } from "grid/snapPosition";
-import type { Rect } from "grid/types";
 import { describe, expect, it } from "vitest";
 
 const GRID = 20;

@@ -21,8 +21,6 @@ const DOT_PATH = "M 0 0 h 0.01";
 /** Returns the view of the 8 ports of a node. */
 export function createPortsView(id: string, { shape, width, height }: NodeType): View<DiagramNode> {
   const element = createSvgElement("g", { class: "fc-ports", "data-node-id": id });
-  let x: number | undefined;
-  let y: number | undefined;
 
   for (const portId of PORT_IDS) {
     const port = createSvgElement("g", { class: "fc-port", "data-port-id": portId });
@@ -35,15 +33,8 @@ export function createPortsView(id: string, { shape, width, height }: NodeType):
     element.append(port);
   }
 
-  const update = (node: DiagramNode): void => {
-    if (node.x === x && node.y === y) return;
-
-    ({ x, y } = node);
-    setTranslate(element, node);
-  };
-
   return {
     element,
-    update,
+    update: (node) => setTranslate(element, node),
   };
 }

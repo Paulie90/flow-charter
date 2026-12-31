@@ -1,25 +1,20 @@
 import { askVeto } from "./askVeto";
-import type { ChartContext, VetoAction, VetoCallback } from "./types";
-
-interface Confirmation {
-  action: VetoAction;
-  id: string;
-  /** The drawn elements the change touches. */
-  pendingIds: readonly string[];
-}
+import type { ChartContext, VetoAction, VetoedChanges } from "./types";
 
 /**
- * Asks the callback of a change, when the host has given one. While it answers, the gestures of the user are locked, the
- * chart is marked busy and the elements pending.
+ * Asks the callback of the action, when the host has given one. While it answers, the gestures of the user are locked,
+ * the chart is marked busy and the drawn elements of the change are marked pending: by default the one with `id`.
  *
  * @throws as `askVeto`.
  */
-export async function confirmChange<Change>(
-  { renderer, gestures, vetoTimeout, signal }: ChartContext,
-  callback: VetoCallback<Change> | undefined,
-  change: Change,
-  { action, id, pendingIds }: Confirmation,
+export async function confirmChange<Action extends VetoAction>(
+  { vetoes, renderer, gestures, vetoTimeout, signal }: ChartContext,
+  action: Action,
+  id: string,
+  change: VetoedChanges[Action],
+  pendingIds: readonly string[] = [id],
 ): Promise<void> {
+  const callback = vetoes[action];
   if (!callback) return;
 
   const unlock = gestures.lock();

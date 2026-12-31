@@ -7,7 +7,7 @@ configured as three Vitest `projects` in `vitest.config.ts`.
 
 | Layer | Directory | Environment | Use for |
 | --- | --- | --- | --- |
-| `unit` | `packages/*/tests/unit/` | Node, no DOM | Pure logic: graph model, layout algorithms, routing math. Anything that does not touch `document`. |
+| `unit` | `packages/*/tests/unit/` | Node, no DOM | Pure logic: model, geometry, grid and collisions. Anything that does not touch `document`. |
 | `dom` | `packages/flow-charter/tests/dom/` | jsdom 31.3.0 | Code that creates or mutates DOM/SVG elements: renderer output, attributes, event wiring. |
 | `browser` | `packages/flow-charter/tests/browser/` | Playwright Chromium (CI: also Firefox and WebKit), headless | Anything that needs real layout or rendering: `getBBox()`, text measurement, hit testing, pointer events. |
 
@@ -24,10 +24,10 @@ browser.
 ### What jsdom cannot do
 
 jsdom parses and builds the DOM but **computes no layout**: `getBoundingClientRect()`
-returns zeros and `getBBox()` is not implemented. In the `dom` layer, pass the
-`TextMeasurer` from `packages/flow-charter/tests/createFakeTextMeasurer.ts` instead of
-the real one, or move the test to the `browser` layer. Do not mock geometry in jsdom to
-make a layout test pass.
+returns zeros and `getBBox()` is not implemented. In the `dom` layer, replace
+`renderer/createTextMeasurer` through `vi.mock` with the `TextMeasurer` from
+`packages/flow-charter/tests/createFakeTextMeasurer.ts`, or move the test to the `browser`
+layer. Do not mock geometry in jsdom to make a layout test pass.
 
 ### Browser layer
 
@@ -54,7 +54,7 @@ npx playwright install chromium
 | `npm test` | `vitest run` per package | All layers of every package once. |
 | `npm run test:watch -w flow-charter` | `vitest` | Watch mode of one package. |
 | `npm run test:coverage` | `vitest run --coverage` per package | As `test`, with a v8 coverage report in `coverage/` (git-ignored). |
-| `npm run typecheck` | `tsc --noEmit` per package | Type-checks `src` and `tests`. |
+| `npm run typecheck` | `tsc --noEmit` per package and for `playground/` | Type-checks `src`, `tests` and the playground. |
 
 The packages are `private: true` until CHA-21, which also adds the publish guard (`prepublishOnly`).
 Monorepo layout: [ADR 0012](adr/0012-monorepo.md).

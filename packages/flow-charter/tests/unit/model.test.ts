@@ -82,10 +82,11 @@ describe("normalizeDiagram", () => {
     expect(normalizeDiagram(createDiagram(), createRules())).toEqual(createDiagram());
   });
 
-  it("should accept an empty diagram without a viewport", () => {
+  it("should give an empty diagram without a viewport the default one", () => {
     const empty: Diagram = { version: 1, nodes: [], links: [] };
 
-    expect(normalizeDiagram(empty, createRules())).toEqual(empty);
+    expect(normalizeDiagram(empty, createRules())).toEqual({ ...empty, viewport: { pan: { x: 0, y: 0 }, zoom: 1 } });
+    expect(empty.viewport).toBeUndefined();
   });
 
   it("should accept an equal diagram after a JSON round trip", () => {

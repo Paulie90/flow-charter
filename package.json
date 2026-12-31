@@ -7,8 +7,7 @@
   "author": "Pawel Baran",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Paulie90/flow-charter.git",
-    "directory": "packages/flow-charter"
+    "url": "git+https://github.com/Paulie90/flow-charter.git"
   },
   "workspaces": [
     "packages/*"
@@ -28,7 +27,7 @@
     "prepare": "simple-git-hooks",
     "test": "npm test --workspaces",
     "test:coverage": "npm run test:coverage --workspaces",
-    "typecheck": "npm run typecheck --workspaces"
+    "typecheck": "npm run typecheck --workspaces && tsc --noEmit -p playground"
   },
   "simple-git-hooks": {
     "pre-commit": "npx biome check --staged --no-errors-on-unmatched"

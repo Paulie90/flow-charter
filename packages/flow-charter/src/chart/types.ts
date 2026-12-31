@@ -70,7 +70,7 @@ export interface ChartOptions {
   /** Element the chart draws in; it must be attached to the document. The host gives it its size. */
   container: HTMLElement;
   /** Fixed for the instance. */
-  nodeTypes: NodeType[];
+  nodeTypes: readonly NodeType[];
   /** Initial data; default: an empty diagram. */
   diagram?: Diagram;
   /** Snapping grid step in workspace units; default: 20. */
@@ -184,6 +184,21 @@ export interface Chart {
   destroy(): void;
 }
 
+/** Internal: what the `before*` callback of each method is asked about. */
+export interface VetoedChanges {
+  createNode: NodeChange;
+  removeNode: NodeRemoval;
+  moveNode: NodeUpdate;
+  renameNode: NodeUpdate;
+  createLink: LinkChange;
+  removeLink: LinkChange;
+  reconnectLink: LinkUpdate;
+  renameLink: LinkUpdate;
+}
+
+/** Internal: the `before*` callbacks by the method they can refuse. */
+export type Vetoes = { readonly [Action in VetoAction]: VetoCallback<VetoedChanges[Action]> | undefined };
+
 /** Internal: the state of one chart, shared by its methods. */
 export interface ChartContext {
   /** Never mutated: a change replaces the objects it touches. */
@@ -191,8 +206,7 @@ export interface ChartContext {
   selection: Selection;
   /** Aborted by `destroy()`; its reason is the error of the calls made after it. */
   readonly signal: AbortSignal;
-  /** A copy of the options of `createChart`, so the callbacks are fixed for the instance. */
-  readonly options: Readonly<ChartOptions>;
+  readonly vetoes: Vetoes;
   readonly vetoTimeout: number;
   readonly rules: DiagramRules;
   readonly renderer: Renderer;

@@ -1,4 +1,4 @@
-import type { Rect } from "./types";
+import type { Rect } from "geometry/types";
 
 /** Rectangles collide when the gap between them is less than one grid cell on both axes. */
 export function isColliding(first: Rect, second: Rect, gridSize: number): boolean {

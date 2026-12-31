@@ -37,6 +37,30 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/flow-charter/src/{model,geometry,grid,utils}/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/playground/**", "../playground/*"],
+                    "message": "packages/*/src/ must not import from playground/."
+                  },
+                  {
+                    "group": ["chart/**", "renderer/**", "**/chart/**", "**/renderer/**"],
+                    "message": "model/, geometry/, grid/ and utils/ must not import from chart/ or renderer/."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "assist": { "enabled": true, "actions": { "source": { "organizeImports": "on" } } }

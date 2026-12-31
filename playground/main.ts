@@ -14,7 +14,7 @@ import {
 } from "flow-charter";
 import * as flowChartReact from "flow-charter-react";
 
-const NODE_TYPES: NodeType[] = [
+const NODE_TYPES: readonly NodeType[] = [
   { id: "start", label: "Start", shape: "rounded-rect", width: 120, height: 60 },
   { id: "task", label: "Task", shape: "rect", width: 160, height: 60 },
   { id: "decision", label: "Decision", shape: "diamond", width: 160, height: 100 },

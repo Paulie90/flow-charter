@@ -1,5 +1,6 @@
 import { type Chart, createChart, type Diagram, type NodeType } from "flow-charter";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { loadStyles } from "./loadStyles";
 
 const NODE_TYPES: NodeType[] = [{ id: "task", label: "Task", shape: "rect", width: 120, height: 60 }];
 const LONG_NAME = "Approve the order and send the invoice to the customer";
@@ -45,18 +46,7 @@ function waitForFrame(): Promise<void> {
   });
 }
 
-beforeAll(async () => {
-  const stylesheet = document.createElement("link");
-
-  stylesheet.rel = "stylesheet";
-  stylesheet.href = new URL("../../src/style.css", import.meta.url).href;
-
-  await new Promise((resolve, reject) => {
-    stylesheet.addEventListener("load", resolve);
-    stylesheet.addEventListener("error", reject);
-    document.head.append(stylesheet);
-  });
-});
+beforeAll(loadStyles);
 
 afterEach(() => {
   for (const { chart, container } of fixtures.splice(0)) {

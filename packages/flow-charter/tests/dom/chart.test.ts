@@ -10,10 +10,7 @@ import {
   DiagramValidationError,
   type NewLink,
   type NewNode,
-  type NodeChange,
-  type NodeRemoval,
   type NodeType,
-  type NodeUpdate,
   type PortRef,
   type VetoAction,
   VetoError,
@@ -70,6 +67,7 @@ interface Fixture {
 }
 
 const fixtures: Fixture[] = [];
+const containers: HTMLDivElement[] = [];
 
 /** a → b → c in a row; `b` has two links. */
 function createDiagram(): Diagram {
@@ -90,6 +88,7 @@ function createDiagram(): Diagram {
 function createContainer(): HTMLDivElement {
   const container = document.createElement("div");
   document.body.append(container);
+  containers.push(container);
 
   return container;
 }
@@ -148,6 +147,19 @@ function startGesture(...ids: string[]): Mock<() => void> {
   return cancel;
 }
 
+/** Overwrites every value a copy has to protect, also the nested ones; `data` belongs to the host. */
+function spoil(value: unknown): void {
+  if (typeof value !== "object" || value === null) return;
+
+  for (const key of Object.keys(value)) {
+    const entry: unknown = Reflect.get(value, key);
+    if (key === "data") continue;
+
+    if (typeof entry === "object") spoil(entry);
+    else Reflect.set(value, key, "spoiled");
+  }
+}
+
 /** Expects the change to reject and to leave the state and the listeners alone. */
 async function expectRejected(fixture: Fixture, change: () => Promise<unknown>, message: string): Promise<void> {
   const before = fixture.chart.getState();
@@ -159,10 +171,8 @@ async function expectRejected(fixture: Fixture, change: () => Promise<unknown>, 
 }
 
 afterEach(() => {
-  for (const { chart, container } of fixtures.splice(0)) {
-    chart.destroy();
-    container.remove();
-  }
+  for (const { chart } of fixtures.splice(0)) chart.destroy();
+  for (const container of containers.splice(0)) container.remove();
 
   slots.length = 0;
   vi.useRealTimers();
@@ -186,7 +196,6 @@ describe("createChart", () => {
     expect(chart.getState()).toEqual({ version: 1, nodes: [], links: [], viewport: DEFAULT_VIEWPORT });
     expect(chart.getSelection()).toBeNull();
     chart.destroy();
-    container.remove();
   });
 
   it.each<[string, Partial<ChartOptions>, number]>([
@@ -196,6 +205,16 @@ describe("createChart", () => {
       2,
     ],
     ["the default zoom", { minZoom: 1.5 }, 1.5],
+    [
+      "a high zoom without given limits",
+      { diagram: { ...createDiagram(), viewport: { pan: { x: 0, y: 0 }, zoom: 9 } } },
+      4,
+    ],
+    [
+      "a low zoom without given limits",
+      { diagram: { ...createDiagram(), viewport: { pan: { x: 0, y: 0 }, zoom: 0.01 } } },
+      0.25,
+    ],
   ])("should clamp %s to the limits", (_name, options, zoom) => {
     const { chart } = createFixture(options);
 
@@ -215,7 +234,6 @@ describe("createChart", () => {
     expect(create).toThrow(DiagramValidationError);
     expect(create).toThrow("Invalid diagram (3 issues)");
     expect(container.childElementCount).toBe(0);
-    container.remove();
   });
 
   it("should throw for a container outside the document", () => {
@@ -238,13 +256,13 @@ describe("createChart", () => {
 
     expect(() => createChart({ container, nodeTypes: NODE_TYPES, diagram: createDiagram() })).toThrow("no layout");
     expect(container.childElementCount).toBe(0);
-    container.remove();
   });
 
   it("should keep the node types it was created with", async () => {
     const nodeTypes = NODE_TYPES.map((type) => ({ ...type }));
     const fixture = createFixture({ nodeTypes });
 
+    for (const type of nodeTypes) type.id = "renamed";
     nodeTypes.push({ id: "late", label: "Late", shape: "rect", width: 120, height: 60 });
 
     await expectRejected(
@@ -252,6 +270,7 @@ describe("createChart", () => {
       () => fixture.chart.createNode({ type: "late", x: 0, y: 200 }),
       'unknown node type "late"',
     );
+    await expect(fixture.chart.createNode({ type: "task", x: 0, y: 200 })).resolves.toMatchObject({ type: "task" });
   });
 
   it("should keep two charts independent", async () => {
@@ -467,6 +486,8 @@ describe("reconnectLink", () => {
     ["the source", { source: C_TOP }],
     ["the target", { target: C_TOP }],
     ["both ends, swapped", { source: B_LEFT, target: A_RIGHT }],
+    ["the target to another port of its node", { target: { nodeId: "b", portId: "top-1" } }],
+    ["the target to the same port of another node", { target: C_LEFT }],
   ])("should move %s and send link:reconnect", async (_name, ends) => {
     const { chart, events } = createFixture();
     const previous = getLink(chart, "ab");
@@ -566,7 +587,10 @@ describe("queue of changes", () => {
     const node: NewNode = { id: "d", type: "task", x: 0, y: 200 };
     const position = { x: 200, y: 200 };
     const link: NewLink = { id: "ac", source: { ...A_RIGHT }, target: { ...C_TOP } };
-    const ends: { target: PortRef } = { target: { nodeId: "a", portId: "top-2" } };
+    const ends: { source: PortRef; target: PortRef } = {
+      source: { nodeId: "b", portId: "top-2" },
+      target: { nodeId: "a", portId: "top-2" },
+    };
     const diagram = createDiagram();
 
     const changes = [
@@ -578,13 +602,17 @@ describe("queue of changes", () => {
     node.x = 600;
     position.x = 600;
     link.target.nodeId = "x";
+    ends.source.nodeId = "x";
     ends.target.nodeId = "x";
     await Promise.all(changes);
 
     expect(getNode(chart, "d").x).toBe(0);
     expect(getNode(chart, "a").x).toBe(200);
     expect(getLink(chart, "ac").target).toEqual(C_TOP);
-    expect(getLink(chart, "bc").target).toEqual({ nodeId: "a", portId: "top-2" });
+    expect(getLink(chart, "bc")).toMatchObject({
+      source: { nodeId: "b", portId: "top-2" },
+      target: { nodeId: "a", portId: "top-2" },
+    });
 
     const loaded = chart.load(diagram);
     diagram.nodes.length = 0;
@@ -611,6 +639,15 @@ describe("copies", () => {
     if (state.viewport) state.viewport.pan.x = 999;
 
     expect(chart.getState()).toEqual(expected);
+  });
+
+  it("should not let the state be changed through the payload of diagram:load", async () => {
+    const { chart } = createFixture();
+    chart.on("diagram:load", spoil);
+
+    await chart.load(createDiagram());
+
+    expect(chart.getState()).toEqual({ ...createDiagram(), viewport: DEFAULT_VIEWPORT });
   });
 
   it("should hand the data of the host on by reference", async () => {
@@ -915,7 +952,6 @@ describe("destroy", () => {
     expect(container.outerHTML).toBe(before);
     expect(() => chart.destroy()).not.toThrow();
     expect(off).not.toThrow();
-    container.remove();
   });
 
   it("should let a listener destroy the chart during a change", async () => {
@@ -1312,44 +1348,35 @@ describe("veto", () => {
     expect(fixture.events).toEqual([]);
   });
 
-  it("should not let the callback change the state or the event through its argument", async () => {
-    const fixture = createFixture({
-      beforeNodeAdd: ({ node }: NodeChange) => {
-        node.x = 999;
+  it.each(CHANGES)(
+    "should give $callback, the events and the result of $action copies of their own",
+    async (change) => {
+      const clean = createFixture();
+      const cleanResult = await change.run(clean.chart);
+      const fixture = createFixture({
+        [change.callback]: (argument: unknown) => {
+          spoil(argument);
 
-        return true;
-      },
-      beforeNodeMove: ({ node, previous }: NodeUpdate) => {
-        node.x = 999;
-        previous.x = 999;
+          return true;
+        },
+      });
+      // each payload as it came, before it is spoiled
+      const received: [keyof ChartEvents, unknown][] = [];
+      for (const name of EVENTS) {
+        fixture.chart.on(name, (payload) => {
+          received.push([name, structuredClone(payload)]);
+          spoil(payload);
+        });
+      }
 
-        return true;
-      },
-      beforeNodeRemove: ({ node, links }: NodeRemoval) => {
-        node.name = "changed";
-        for (const link of links) link.source.nodeId = "x";
+      const result = await change.run(fixture.chart);
+      expect(result).toEqual(cleanResult);
+      spoil(result);
 
-        return true;
-      },
-    });
-    const { chart, events } = fixture;
-
-    const created = await chart.createNode({ id: "d", type: "task", x: 0, y: 200 });
-    const previous = getNode(chart, "a");
-    const moved = await chart.moveNode("a", { x: 0, y: 120 });
-    const removed = getNode(chart, "b");
-    const links = chart.getState().links;
-    await chart.removeNode("b");
-
-    expect(created).toMatchObject({ x: 0, y: 200 });
-    expect(moved).toMatchObject({ x: 0, y: 120 });
-    expect(events).toEqual([
-      ["node:add", { node: created, source: "api" }],
-      ["node:drop", { node: moved, previous, source: "api" }],
-      ...links.map((link) => ["link:remove", { link, source: "api" }]),
-      ["node:remove", { node: removed, source: "api" }],
-    ]);
-  });
+      expect(received).toEqual(clean.events);
+      expect(fixture.chart.getState()).toEqual(clean.chart.getState());
+    },
+  );
 
   it("should keep the callbacks it was created with", async () => {
     const container = createContainer();
@@ -1365,6 +1392,5 @@ describe("veto", () => {
 
     await expect(chart.removeNode("a")).resolves.toBeUndefined();
     chart.destroy();
-    container.remove();
   });
 });

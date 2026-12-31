@@ -1,5 +1,5 @@
+import type { Rect } from "geometry/types";
 import { isColliding } from "./isColliding";
-import type { Rect } from "./types";
 
 /** Returns the ids of the items that collide with any other item. */
 export function findOverlappingIds(items: readonly (Rect & { id: string })[], gridSize: number): Set<string> {

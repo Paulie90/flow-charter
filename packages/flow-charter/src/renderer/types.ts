@@ -67,6 +67,13 @@ export interface NamedView<Item> extends View<Item> {
   fitName(): void;
 }
 
+/** The views of one layer. */
+export interface ViewList<Item, ItemView extends View<Item>> {
+  views: ReadonlyMap<string, ItemView>;
+  /** Removes the views without an item, creates the missing ones, updates all and moves those out of place. */
+  update(items: readonly Item[]): void;
+}
+
 /** A link with the current places of its two ports. */
 export interface LinkItem {
   link: DiagramLink;

@@ -3,6 +3,7 @@ import { createRenderer } from "renderer/createRenderer";
 import type { Renderer } from "renderer/types";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { loadStyles } from "./loadStyles";
 
 const NODE_TYPES: readonly NodeType[] = [
   { id: "task", label: "Task", shape: "rect", width: 120, height: 60 },
@@ -67,18 +68,7 @@ function hitAt(dy: number): Element | null {
   return document.elementFromPoint(TESTED.x, TESTED.y + dy);
 }
 
-beforeAll(async () => {
-  const stylesheet = document.createElement("link");
-
-  stylesheet.rel = "stylesheet";
-  stylesheet.href = new URL("../../src/style.css", import.meta.url).href;
-
-  await new Promise((resolve, reject) => {
-    stylesheet.addEventListener("load", resolve);
-    stylesheet.addEventListener("error", reject);
-    document.head.append(stylesheet);
-  });
-});
+beforeAll(loadStyles);
 
 afterEach(() => {
   for (const { container, renderer } of fixtures.splice(0)) {

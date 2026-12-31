@@ -1,7 +1,7 @@
+import type { Rect } from "geometry/types";
 import type { Point } from "model/types";
 import { isColliding } from "./isColliding";
 import { snapPosition } from "./snapPosition";
-import type { Rect } from "./types";
 
 interface Candidate extends Point {
   distance: number;

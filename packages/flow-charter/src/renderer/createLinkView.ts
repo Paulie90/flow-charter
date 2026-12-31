@@ -1,6 +1,7 @@
 import { createLinkGeometry } from "geometry/createLinkGeometry";
 import type { Side } from "geometry/types";
 import { createSvgElement } from "utils/createSvgElement";
+import { setAttributes } from "utils/setAttributes";
 import { setTranslate } from "utils/setTranslate";
 import { fitLinkName } from "./fitLinkName";
 import type { LinkItem, NamedView, TextMeasurer, TextStyle } from "./types";
@@ -36,10 +37,7 @@ export function createLinkView(id: string, gridSize: number, measurer: TextMeasu
     const fitted = fitLinkName(name, NAME_STYLE, measurer);
     const { width, height } = fitted.background;
 
-    background.setAttribute("x", String(-width / 2));
-    background.setAttribute("y", String(-height / 2));
-    background.setAttribute("width", String(width));
-    background.setAttribute("height", String(height));
+    setAttributes(background, { x: -width / 2, y: -height / 2, width, height });
     text.textContent = fitted.text;
     title.textContent = fitted.text === name ? "" : name;
   };

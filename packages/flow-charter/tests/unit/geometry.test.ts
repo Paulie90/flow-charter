@@ -4,8 +4,7 @@ import { getOppositeSide } from "geometry/getOppositeSide";
 import { getPortEnd } from "geometry/getPortEnd";
 import { getPortPosition } from "geometry/getPortPosition";
 import { getPortSide } from "geometry/getPortSide";
-import type { LinkEnd, Side } from "geometry/types";
-import type { Rect } from "grid/types";
+import type { LinkEnd, Rect, Side } from "geometry/types";
 import type { NodeShape, Point, PortId } from "model/types";
 import { describe, expect, it } from "vitest";
 

@@ -28,5 +28,5 @@ export function createNodeShape({ shape, width, height }: NodeType): SVGElement 
 }
 
 function createRect(width: number, height: number): SVGRectElement {
-  return createSvgElement("rect", { class: "fc-node__shape", width: String(width), height: String(height) });
+  return createSvgElement("rect", { class: "fc-node__shape", width, height });
 }

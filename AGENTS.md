@@ -23,7 +23,7 @@ requirements below; it supersedes [ADR 0007](docs/adr/0007-architecture-and-publ
 Run the checks from the repo root, in CI order, before handing work over (they cover every package):
 
 ```bash
-npm run typecheck      # tsc --noEmit per package
+npm run typecheck      # tsc --noEmit per package and for playground/
 npm run lint           # biome check without the formatter
 npm run format:check   # npm run format fixes it
 npm test               # vitest per package: unit, dom and browser projects
@@ -44,6 +44,8 @@ Run one test file from its package: `npm exec -w flow-charter -- vitest run <fil
 - The public API of each package is exactly what its `src/index.ts` exports. Everything else is internal; do not export it to make a test
   easier.
 - `packages/*/src/` never imports from `playground/` or `tests/`; `flow-charter` never imports `flow-charter-react`.
+- Imports in the core go one way: `model/`, `geometry/`, `grid/` and `utils/` never import from `chart/` or `renderer/`
+  (Biome enforces it).
 - Runtime dependencies: MIT only, preferred to own code when one covers the need. Ask the owner before adding any,
   with the name, version, licence, bundle size and reason (ADR 0011).
 

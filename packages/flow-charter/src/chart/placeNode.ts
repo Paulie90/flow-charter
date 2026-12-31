@@ -1,5 +1,5 @@
+import type { Rect } from "geometry/types";
 import { findNearestFreePosition } from "grid/findNearestFreePosition";
-import type { Rect } from "grid/types";
 import type { DiagramNode, DiagramRules, NodeType } from "model/types";
 import { getExisting } from "utils/getExisting";
 

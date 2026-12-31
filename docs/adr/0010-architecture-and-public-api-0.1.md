@@ -4,7 +4,8 @@
   amended 2026-12-29 (CHA-17): decisions 9 and 10, "Not verified";
   amended 2026-12-31 (CHA-16): decisions 9 and 10, "Not verified";
   amended 2026-12-31 (CHA-32): decisions 7 and 8, "Not verified";
-  amended 2026-12-31 (CHA-33): decision 7, "Not verified"
+  amended 2026-12-31 (CHA-33): decision 7, "Not verified";
+  amended 2026-12-31 (CHA-40): `ChartOptions.nodeTypes` in the API sketch is `readonly`, "Consequences"
 - Date: 2026-12-17
 - Supersedes: [0007](0007-architecture-and-public-api.md) in part
 
@@ -219,7 +220,7 @@ export type VetoCallback<Change> = (change: Change) => boolean | Promise<boolean
 
 export interface ChartOptions {
   container: HTMLElement; // attached to the document
-  nodeTypes: NodeType[]; // fixed for the instance
+  nodeTypes: readonly NodeType[]; // fixed for the instance
   diagram?: Diagram;
   gridSize?: number; // 20
   minZoom?: number; // 0.25
@@ -341,9 +342,6 @@ Links and Ports (CHA-16).
 - The sketch is binding for these tasks: changing a public name or type needs
   an amendment of this ADR and, when it changes a requirement, of the
   requirements file, both with the owner's approval.
-- Until CHA-39 removes the ADR 0007 code (`validateDiagram`, `Edge`,
-  `EdgeStyle`, `update`, the `render` contract), `src/` does not match this
-  ADR.
 - The model, Link geometry, grid and collisions are unit-tested in Node; only
   rendering and interactions need the browser.
 - Items of §16 (undo, multi-selection, custom shapes, Link types, groups and

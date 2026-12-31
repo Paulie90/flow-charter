@@ -6,6 +6,7 @@ import { fitNodeName } from "renderer/fitNodeName";
 import type { TextMeasurer, TextStyle } from "renderer/types";
 import { createSvgElement } from "utils/createSvgElement";
 import { afterEach, beforeAll, describe, expect, it, type Mock, vi } from "vitest";
+import { loadStyles } from "./loadStyles";
 
 const NODE_STYLE: TextStyle = { groupClass: "fc-node", textClass: "fc-node__name" };
 const LARGE_NODE_STYLE: TextStyle = { groupClass: "fc-node fc-node--large", textClass: "fc-node__name" };
@@ -52,17 +53,10 @@ function waitForRender(): Promise<void> {
 
 beforeAll(async () => {
   const testStyles = document.createElement("style");
-  const stylesheet = document.createElement("link");
 
   testStyles.textContent = ".fc-node--large .fc-node__name { font-size: 32px; }";
-  stylesheet.rel = "stylesheet";
-  stylesheet.href = new URL("../../src/style.css", import.meta.url).href;
-
-  await new Promise((resolve, reject) => {
-    stylesheet.addEventListener("load", resolve);
-    stylesheet.addEventListener("error", reject);
-    document.head.append(testStyles, stylesheet);
-  });
+  document.head.append(testStyles);
+  await loadStyles();
 });
 
 afterEach(() => {

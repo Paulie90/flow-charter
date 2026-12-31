@@ -1,4 +1,5 @@
 import { copyDiagram } from "model/copyDiagram";
+import { normalizeDiagram } from "model/normalizeDiagram";
 import type { Diagram, DiagramRules } from "model/types";
 import { createRenderer } from "renderer/createRenderer";
 import { createEmitter } from "utils/createEmitter";
@@ -6,7 +7,6 @@ import { createDataMethods } from "./createDataMethods";
 import { createGestureSlot } from "./createGestureSlot";
 import { emitSelection } from "./emitSelection";
 import { findSelection } from "./findSelection";
-import { prepareDiagram } from "./prepareDiagram";
 import type { Chart, ChartContext, ChartEvents, ChartOptions, Selection } from "./types";
 
 const DEFAULT_GRID_SIZE = 20;
@@ -38,7 +38,7 @@ export function createChart(options: ChartOptions): Chart {
   const nodeTypes = options.nodeTypes.map((type) => ({ ...type }));
   const rules: DiagramRules = { nodeTypes, gridSize, minZoom, maxZoom };
   // validated before the DOM is touched
-  const diagram = prepareDiagram(options.diagram ?? EMPTY_DIAGRAM, rules);
+  const diagram = normalizeDiagram(copyDiagram(options.diagram ?? EMPTY_DIAGRAM), rules);
   const renderer = createRenderer({ container, nodeTypes, gridSize });
 
   try {
@@ -55,7 +55,16 @@ export function createChart(options: ChartOptions): Chart {
     diagram,
     selection: null,
     signal: controller.signal,
-    options: { ...options },
+    vetoes: {
+      createNode: options.beforeNodeAdd,
+      removeNode: options.beforeNodeRemove,
+      moveNode: options.beforeNodeMove,
+      renameNode: options.beforeNodeRename,
+      createLink: options.beforeLinkAdd,
+      removeLink: options.beforeLinkRemove,
+      reconnectLink: options.beforeLinkReconnect,
+      renameLink: options.beforeLinkRename,
+    },
     vetoTimeout,
     rules,
     renderer,
@@ -91,10 +100,7 @@ export function createChart(options: ChartOptions): Chart {
     if (value) context.gestures.cancel();
   };
 
-  const on: Chart["on"] = <K extends keyof ChartEvents>(
-    event: K,
-    listener: (payload: ChartEvents[K]) => void,
-  ): (() => void) => {
+  const on: Chart["on"] = (event, listener) => {
     context.signal.throwIfAborted();
 
     return context.emitter.on(event, listener);
