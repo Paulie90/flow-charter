@@ -1,6 +1,6 @@
 # 0012. Monorepo with npm workspaces
 
-- Status: accepted
+- Status: accepted; amended 2026-12-31 (CHA-16): path aliases in `tsconfig.base.json` only
 - Date: 2026-12-18
 
 ## Context
@@ -21,10 +21,12 @@ together, so they live in one repository (CHA-29).
   package script in every workspace (`npm run <name> --workspaces`, alphabetical
   order, so `flow-charter` goes first). `lint`, `format` and `dev` run once from the
   root. `build` must run before `check:package`, as in CI.
-- **tsconfig:** each package extends `tsconfig.base.json` (strict flags,
-  `isolatedDeclarations`) and declares its own `paths`. `flow-charter-react` maps
-  `flow-charter` and the core aliases to `../flow-charter/src`, so typecheck and
-  tests need no build of the core.
+- **tsconfig:** each package and the playground extend `tsconfig.base.json` (strict
+  flags, `isolatedDeclarations`). It also holds the only list of path aliases:
+  both packages and the core folders point to the sources, so typecheck and tests
+  need no build of the core. Vitest and Vite read the list through
+  `resolve.tsconfigPaths`. A `paths` entry in an extending `tsconfig.json` would
+  replace the whole list.
 - **Dependency:** `flow-charter-react` depends on `flow-charter` at the exact
   current version (npm has no `workspace:*`; the workspace link satisfies it) and
   has `react` `^18 || ^19` as a peer dependency. Both are external in its bundle.
@@ -34,8 +36,8 @@ together, so they live in one repository (CHA-29).
   the registry yet.
 - **Size limit:** one `size-limit` entry per package; `flow-charter-react` ignores
   `flow-charter` and `react`, so only its own code counts.
-- **Playground:** Vite aliases resolve `flow-charter` and `flow-charter-react` to
-  the package sources (HMR, no build).
+- **Playground:** the same aliases resolve `flow-charter` and `flow-charter-react`
+  to the package sources (HMR, no build).
 - **CI:** the steps stay; `npm pack --workspaces` uploads both tarballs.
 
 ## Consequences

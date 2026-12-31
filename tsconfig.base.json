@@ -11,6 +11,17 @@
     "declaration": true,
     "isolatedDeclarations": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "flow-charter": ["./packages/flow-charter/src/index.ts"],
+      "flow-charter/style.css": ["./packages/flow-charter/src/style.css"],
+      "flow-charter-react": ["./packages/flow-charter-react/src/index.ts"],
+      "chart/*": ["./packages/flow-charter/src/chart/*"],
+      "geometry/*": ["./packages/flow-charter/src/geometry/*"],
+      "grid/*": ["./packages/flow-charter/src/grid/*"],
+      "model/*": ["./packages/flow-charter/src/model/*"],
+      "renderer/*": ["./packages/flow-charter/src/renderer/*"],
+      "utils/*": ["./packages/flow-charter/src/utils/*"]
+    }
   }
 }

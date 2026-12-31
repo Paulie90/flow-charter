@@ -46,7 +46,7 @@ API, runtime dependencies) and [docs/testing.md](docs/testing.md).
 
 `npm run dev` starts a Vite dev server for `playground/` (http://localhost:5173).
 The playground imports `flow-charter` and `flow-charter-react` the way a consumer
-does; aliases in `playground/vite.config.ts` resolve them to `packages/*/src/`, so no build is needed.
+does; aliases in `tsconfig.base.json` resolve them to `packages/*/src/`, so no build is needed.
 Editing any file there re-runs `playground/main.ts` without a page reload (HMR), and
 source maps let you debug the TypeScript sources in the browser. The playground is
 not type-checked by `npm run typecheck` and is not published.

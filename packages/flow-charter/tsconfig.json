@@ -1,15 +1,4 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "paths": {
-      "index": ["./src/index.ts"],
-      "chart/*": ["./src/chart/*"],
-      "geometry/*": ["./src/geometry/*"],
-      "grid/*": ["./src/grid/*"],
-      "model/*": ["./src/model/*"],
-      "renderer/*": ["./src/renderer/*"],
-      "utils/*": ["./src/utils/*"]
-    }
-  },
   "include": ["src", "tests"]
 }
