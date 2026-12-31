@@ -5,6 +5,8 @@ TypeScript library for drawing flowcharts.
 > Status: `0.0.0`, `private`. npm workspaces monorepo with two packages: [`flow-charter`](packages/flow-charter)
 > (core) and [`flow-charter-react`](packages/flow-charter-react) ([ADR 0012](docs/adr/0012-monorepo.md)).
 
+[![CI](https://github.com/Paulie90/flow-charter/actions/workflows/ci.yml/badge.svg)](https://github.com/Paulie90/flow-charter/actions/workflows/ci.yml)
+
 ## Requirements
 
 - Node.js `>=26`
